@@ -1,0 +1,119 @@
+{
+  "tool": "Built-in OpenAI ImageGen",
+  "purpose": "First round of unapproved icon concepts",
+  "common_prompt": "Use case: stylized-concept. Generate ONE standalone Windows desktop application icon candidate, a square high-resolution cutout on genuinely transparent background. Subject: one original anthropomorphic pair of scissors, immediately identifiable as scissors with two blades, hinge and two loop handles, with eyes and two expressive eyebrows belonging to the character. Reference the friendly, exaggerated eye and eyebrow acting of turn-of-the-century animated office assistants and the 2000–2010 Aqua-era material language. Create an original character without reproducing any known mascot, trademarks, app branding, or reference artwork. Composition: center subject, 8 to 12 percent transparent safety margin on all four sides, low-detail high-contrast silhouette that reads at 16 px. 3D modeled or illustrated design with deliberate highlights, material contrast and softly rounded forms. No square tile, letters, numbers, labels, frame, background or watermark. Candidate direction: ",
+  "candidates": [
+    {
+      "id": "A01",
+      "direction": "Aqua glass. Upright open scissors, translucent ocean-blue continuous loop handles, silver satin blades, two almond eyes and expressive dark eyebrows on a compact central hub.",
+      "file": "candidates/A01.png",
+      "sha256": "46d3f71b0760d4ccd11148d0efc72c9e20c3271fe6748e4d41a198bf3e9f0e85",
+      "source_size_px": [
+        1254,
+        1254
+      ],
+      "source_generated_at_utc": "2026-11-28T23:33:15+00:00"
+    },
+    {
+      "id": "A02",
+      "direction": "Aqua glass. Closed shears diagonally upward, oversized translucent emerald finger loops with bubble-like depth, nickel blade silhouette, rounded eyes and two fluid raised eyebrows integrated into the hinge.",
+      "file": "candidates/A02.png",
+      "sha256": "f804e69d9ee2cb44956f58ed64f06b6413445fb7236038be06eb80eb401eb326",
+      "source_size_px": [
+        1254,
+        1254
+      ],
+      "source_generated_at_utc": "2026-11-28T23:32:37+00:00"
+    },
+    {
+      "id": "A03",
+      "direction": "Aqua glass. Low wide V of two thick steel blades with frosted lavender solid gel handholds, face on a transparent faceted center with clearly defined eyes and expressive eyebrows.",
+      "file": "candidates/A03.png",
+      "sha256": "40f96469335b30e4d0ba756602ac6864492713d23299d14da8c04fad534eaf5e",
+      "source_size_px": [
+        1254,
+        1254
+      ],
+      "source_generated_at_utc": "2026-11-28T23:30:29+00:00"
+    },
+    {
+      "id": "B01",
+      "direction": "Millennium office mascot. Friendly brushed-steel office scissors in a standing three-quarter pose, two chunky finger rings, tall white eyes and independent sculpted dark eyebrows integrated above the central hinge. Clean chrome, subtle blue reflections.",
+      "file": "candidates/B01.png",
+      "sha256": "8ab27d29dd6e0b3292fd5860395c9435b74a3d5ac326f6786ef751b56d9770e8",
+      "source_size_px": [
+        1254,
+        1254
+      ],
+      "source_generated_at_utc": "2026-11-28T23:31:05+00:00"
+    },
+    {
+      "id": "B02",
+      "direction": "Millennium office mascot. Small vintage round-tip scissors slightly leaning, matte warm aluminum, finger rings visibly form its two loops, bold arched brows, expressive side-looking eyes integrated in the pivot and handles. A compact joyful silhouette.",
+      "file": "candidates/B02.png",
+      "sha256": "a3877b19537b0067013aad4aef5cb1cd551f47b4d719aa49eae09fb89c2dfd14",
+      "source_size_px": [
+        1254,
+        1254
+      ],
+      "source_generated_at_utc": "2026-11-28T23:32:03+00:00"
+    },
+    {
+      "id": "B03",
+      "direction": "Millennium office mascot. Sturdy compact polished nickel safety scissors with blunt open tips, broad overlapping blades, asymmetrical playful eyes and a curious raised metallic brow pair, wide ivory plastic loop grips. Original 3D character.",
+      "file": "candidates/B03.png",
+      "sha256": "b93ecb6cf176e283412feb2386cb80bc7cd00804d0b0a8c1af5cfc5872c5d85d",
+      "source_size_px": [
+        1254,
+        1254
+      ],
+      "source_generated_at_utc": "2026-11-28T23:31:40+00:00"
+    },
+    {
+      "id": "C01",
+      "direction": "Retro multimedia app icon. Wide diagonal open polished scissors with cherry-red molded plastic loop handles, eyes and clear expressive eyebrows built into its pivot fascia. A single tiny separate silver-blue musical note tucked near the rear loop, visibly secondary.",
+      "file": "candidates/C01.png",
+      "sha256": "2b224a91e43273a8a23803fc6016ef75c47288ee7420a2e33e502cbfd42b604f",
+      "source_size_px": [
+        1254,
+        1254
+      ],
+      "source_generated_at_utc": "2026-11-28T23:33:53+00:00"
+    },
+    {
+      "id": "C02",
+      "direction": "Retro multimedia app icon. Deep cobalt and tangerine plastic loop grips on upright playful open shears, friendly inset eyes and raised brows at the circular pivot, early-2000s device-plastic specular highlights. A small abstract sound-wave accent near the base, visually secondary.",
+      "file": "candidates/C02.png",
+      "sha256": "27b7464eeeb5d788fdfd2124dbeb3964f0032e2324f1b31832d1be1772f68b7e",
+      "source_size_px": [
+        1254,
+        1254
+      ],
+      "source_generated_at_utc": "2026-11-28T23:35:11+00:00"
+    },
+    {
+      "id": "C03",
+      "direction": "Retro multimedia app icon. Polished steel and translucent smoky violet handheld shears with strong open blade silhouette and two clearly visible finger loops; expressive eyes and curving brows integrated into the hinge. Broad highlights like turn-of-the-century multimedia software, a single small teal musical note off to one side.",
+      "file": "candidates/C03.png",
+      "sha256": "bfc7ee6f0af147ac161241ef6fa2ca9a786d3d6e53988cabd5538679d2aeaff5",
+      "source_size_px": [
+        1254,
+        1254
+      ],
+      "source_generated_at_utc": "2026-11-28T23:34:34+00:00"
+    }
+  ],
+  "preview_sizes_px": [
+    16,
+    24,
+    32,
+    48,
+    64,
+    128,
+    256
+  ],
+  "preview_backgrounds": [
+    "#F2F5F9",
+    "#19202A"
+  ]
+}
