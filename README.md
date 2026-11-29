@@ -14,11 +14,12 @@
 
 ## 当前状态
 
-已建立项目独立 Git 仓库和共享 `main`。Rust 后端位于 `src-tauri/`，首批能力通过审计命令行运行。桌面端 Tauri 桥接、正式 React 界面、安装与卸载仍处于后续开发阶段。
+项目使用独立 Git 仓库和共享 `main`。Rust 后端位于 `src-tauri/`，首批能力通过审计命令行运行。M3 正式界面开发可以使用 IPC v1 和模拟后端开始。B03 已定稿。
 
-- [IPC 契约草案](docs/API.md)
+- [Antigravity 前端交接](docs/ANTIGRAVITY.md)
+- [IPC v1 契约](docs/API.md)
 - [开发交接与验证记录](docs/HANDOFF.md)
-- [应用图标候选与尺寸预览](art/icon/README.md)
+- [B03 正式图标和尺寸说明](art/icon/README.md)
 
 技术基线为 Tauri 2、Rust、React 及固定版本的 FFmpeg/ffprobe。首发目标为 Windows 10 和 Windows 11 x64，以 Windows 10 22H2 为首要验收环境，后续适配 macOS arm64。项目采用 `GPL-3.0-or-later`，即 GPL 第 3 版或由使用者选择任何后续版本。正式公开二进制为带专用卸载程序的 Install 安装包，Unpack/Portable 用于开发验证。
 

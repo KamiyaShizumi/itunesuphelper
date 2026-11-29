@@ -46,6 +46,7 @@ def main():
     parser.add_argument("media_bin", type=Path)
     parser.add_argument("media_pin", type=Path)
     parser.add_argument("work", type=Path)
+    parser.add_argument("--ipc-sample", type=Path, help="Save synthetic Rust DTOs for the frontend contract test.")
     args = parser.parse_args()
     args.work.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="audio-smoke-", dir=args.work) as scratch:
@@ -182,6 +183,12 @@ def main():
         assert all(digest(path) == value for path, value in start_hashes.items())
         assert not list((app / "temp").iterdir())
         print("PASS ambiguous audio rejected, original hashes match and staging files cleaned")
+        if args.ipc_sample:
+            sample = {
+                "ipc_version": 1, "source": default[0]["source"],
+                "plan": default[0], "report": primary,
+            }
+            args.ipc_sample.write_text(json.dumps(sample, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":
