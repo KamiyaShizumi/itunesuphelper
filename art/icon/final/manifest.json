@@ -1,0 +1,27 @@
+{
+  "candidate": "B03",
+  "approved_on": "2026-11-29",
+  "source": "../candidates/B03.png",
+  "packer": "Pillow 13.0.0",
+  "png": {
+    "file": "icon.png",
+    "size_px": [
+      1254,
+      1254
+    ],
+    "sha256": "b93ecb6cf176e283412feb2386cb80bc7cd00804d0b0a8c1af5cfc5872c5d85d"
+  },
+  "ico": {
+    "file": "icon.ico",
+    "sizes_px": [
+      16,
+      24,
+      32,
+      48,
+      64,
+      128,
+      256
+    ],
+    "sha256": "b4c04a51f7965c3cdd3bcde3a0a6f8fcdb2b7448b32f397bfb6fb05b8ba70993"
+  }
+}

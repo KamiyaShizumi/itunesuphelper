@@ -1,6 +1,16 @@
-# 应用图标首轮候选
+# 应用图标
 
-用内置 OpenAI ImageGen 独立生成九张透明 PNG。适用方向来自 SPEC 第 9.3 节。造型和缩小后轮廓参考 Apple HIG 的主体居中、结构清晰及减少细碎元素的原则，保留用户指定的千禧 Aqua 材质。候选等候选择，正式资源待定。[Apple HIG App icons](https://developer.apple.com/design/human-interface-guidelines/app-icons)
+2026-11-29，用户选定 B03 作为正式图标。采用获选原图制作 PNG 母版与 Windows ICO。
+
+- [透明 PNG 母版](final/icon.png) 为 1254 × 1254，与 [B03 原图](candidates/B03.png) 字节一致。
+- [Windows ICO](final/icon.ico) 含 16、24、32、48、64、128、256 px 共七层。通过 Windows 原生加载检查实际尺寸与 32 位色深。
+- [定稿清单与 SHA-256](final/manifest.json) 记录获选来源及规格。使用 `python scripts/package-icon.py` 核对；缺少产物时追加 `--write` 从原图打包。
+
+程序窗口、任务栏、快捷方式及安装器的图标引用待桌面构建验收。
+
+## 首轮候选
+
+用内置 OpenAI ImageGen 独立生成九张透明 PNG。按 SPEC 第 9.3 节保留用户指定的千禧 Aqua 材质，并参考 Apple HIG 检查居中的主体、清晰轮廓与小尺寸辨识。[Apple HIG App icons](https://developer.apple.com/design/human-interface-guidelines/app-icons)
 
 - [九款候选对照](overview.png)
 - Aqua Glass [浅色尺寸预览](sizes-a-light.png) / [深色尺寸预览](sizes-a-dark.png)
