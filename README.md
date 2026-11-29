@@ -1,6 +1,6 @@
 # iTunes Upload Helper
 
-规划中的本地桌面音频转换工具。将拖入的音频文件或文件夹转换为供 Apple Music 或 iTunes 导入的 `.m4a`，尽力保留音质、标签和封面。首版流程在本地完成，以导出文件为终点。
+本地桌面音频转换工具，处于开发阶段。目标是将拖入的音频文件或文件夹转换为供 Apple Music 或 iTunes 导入的 `.m4a`，尽力保留音质、标签和封面。首版流程在本地完成，以导出文件为终点。
 
 ## 项目文件
 
@@ -14,11 +14,36 @@
 
 ## 当前状态
 
-截至 2026-11-29，目录已有两份规范，处于 M0 开发基线准备阶段。源码、IPC 契约、交接记录、测试、构建产物和图标素材待建立。本地 Git 检查解析到上级 `interactive.dev` 工作区，项目目录尚无独立 Git 仓库，原有两份规范在上级仓库中均未跟踪。中央登记覆盖工作区，项目尚无独立条目。
+已建立项目独立 Git 仓库和共享 `main`。Rust 后端位于 `src-tauri/`，首批能力通过审计命令行运行。桌面端 Tauri 桥接、正式 React 界面、安装与卸载仍处于后续开发阶段。
+
+- [IPC 契约草案](docs/API.md)
+- [开发交接与验证记录](docs/HANDOFF.md)
+- [应用图标候选与尺寸预览](art/icon/README.md)
 
 技术基线为 Tauri 2、Rust、React 及固定版本的 FFmpeg/ffprobe。首发目标为 Windows 10 和 Windows 11 x64，以 Windows 10 22H2 为首要验收环境，后续适配 macOS arm64。项目采用 `GPL-3.0-or-later`，即 GPL 第 3 版或由使用者选择任何后续版本。正式公开二进制为带专用卸载程序的 Install 安装包，Unpack/Portable 用于开发验证。
 
-当前没有可执行的项目构建、运行或测试命令。平台兼容性、实际转码和 Apple 客户端导入均待实测。
+## 构建和运行后端审计
+
+Cargo 声明的最低 Rust 版本为 1.85。项目内链接与运行使用 Rust 1.100.1 的 Windows UCRT/LLVM 工具链。桌面 Tauri 构建另需官方支持的 Windows MSVC 环境。以下命令从项目根目录运行。
+
+~~~powershell
+cargo test --locked --manifest-path src-tauri/Cargo.toml
+cargo build --locked --manifest-path src-tauri/Cargo.toml --bin itunes-audit
+~~~
+
+审计命令需要已经存在的应用数据根目录、媒体工具目录和版本清单。程序对 FFmpeg 和 ffprobe 做 SHA-256、实际版本与编码能力检查。输出目录由调用方显式指定，媒体工具目录内放置清单匹配的两个可执行文件。Windows 开发验证使用 [固定媒体工具清单](tooling/media-tools.windows-x64.json)。
+
+~~~text
+itunes-audit APP_ROOT MEDIA_BIN MEDIA_PIN probe INPUT...
+itunes-audit APP_ROOT MEDIA_BIN MEDIA_PIN plan OUTPUT_DIR PRESET INPUT...
+itunes-audit APP_ROOT MEDIA_BIN MEDIA_PIN export OUTPUT_DIR PRESET INPUT...
+~~~
+
+`PRESET` 支持 `auto`、`lossless`、`aac_low` 和 `aac_high`。`plan` 输出 JSON，附逐文件预检、计划 ID 及确认类型。需要用户确认时，`export` 在提交前停止。用返回的计划 ID 和确认类型重新执行 `export`，例如 `--approve=PLAN_ID:alac_precision`。工具输出结果 JSON 到标准输出，实际阶段事件到标准错误。
+
+~~~powershell
+python tests/audit_smoke.py AUDIT_EXE MEDIA_BIN tooling/media-tools.windows-x64.json .work/testing
+~~~
 
 ## 转换与验收要点
 

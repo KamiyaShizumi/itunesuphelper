@@ -1,0 +1,5 @@
+* text=auto
+/INST.md -text
+/SPEC.md -text
+*.png binary
+*.ico binary
