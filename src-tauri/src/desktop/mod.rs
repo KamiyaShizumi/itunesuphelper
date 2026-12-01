@@ -33,6 +33,28 @@ pub(super) const MAX_BATCH_ITEMS: usize = 512;
 const MAX_SOURCE_CATALOG: usize = 25_000;
 const SETTINGS_LIMIT: u64 = 32 * 1024;
 
+#[cfg(windows)]
+pub(crate) fn purge_owned_records(root: &Path) -> Result<()> {
+    use std::fs;
+
+    let data = root.join("data");
+    checked_directory(&data)?;
+    let settings = data.join("settings.json");
+    if matches!(
+        read_json::<Settings>(&settings, SETTINGS_LIMIT),
+        Ok(Some(_))
+    ) {
+        fs::remove_file(&settings)
+            .map_err(|error| crate::storage::io_error("uninstall", &settings, error))?;
+    }
+    jobs::purge_owned_records(&data.join("jobs"))
+}
+
+#[cfg(windows)]
+pub(crate) fn purge_owned_staging(root: &Path) -> Result<()> {
+    files::purge_owned_staging(&root.join("temp"))
+}
+
 #[derive(Clone, Copy, Debug, Default)]
 pub struct BuildInfo {
     pub version: Option<&'static str>,
@@ -72,11 +94,20 @@ impl DesktopBackend {
         build: BuildInfo,
         emit: impl Fn(Value) + Send + Sync + 'static,
     ) -> Result<Self> {
+        Self::open_with_media(root, &root.join("bin"), build, emit)
+    }
+
+    pub fn open_with_media(
+        root: &Path,
+        media_bin: &Path,
+        build: BuildInfo,
+        emit: impl Fn(Value) + Send + Sync + 'static,
+    ) -> Result<Self> {
         let directories = Directories::create(root)?;
         let settings =
             read_json(&directories.data.join("settings.json"), SETTINGS_LIMIT)?.unwrap_or_default();
         let (jobs, next_job_number) = jobs::recover(&directories.jobs)?;
-        let media = AudioService::from_bundled_pin(&directories.root, MEDIA_PIN)
+        let media = AudioService::from_bundled_pin(&directories.root, media_bin, MEDIA_PIN)
             .map(Arc::new)
             .map_err(|error| Failure::new("media_pin", error.message));
         Ok(Self(Arc::new(Shared {

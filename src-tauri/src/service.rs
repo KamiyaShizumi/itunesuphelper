@@ -48,9 +48,9 @@ impl AudioService {
         })
     }
 
-    pub(crate) fn from_bundled_pin(root: &Path, pin: &[u8]) -> Result<Self> {
+    pub(crate) fn from_bundled_pin(root: &Path, media_bin: &Path, pin: &[u8]) -> Result<Self> {
         let scratch = storage::created_directory(root, "temp".as_ref())?;
-        let tools = MediaTools::load_pin(&root.join("bin"), pin, &scratch)?;
+        let tools = MediaTools::load_pin(media_bin, pin, &scratch)?;
         Ok(Self {
             tools,
             scratch,

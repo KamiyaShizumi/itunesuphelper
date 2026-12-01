@@ -462,3 +462,18 @@ fn marked_stages(temp: &Path) -> Result<Vec<MarkedStage>> {
     }
     Ok(stages)
 }
+
+#[cfg(windows)]
+pub(super) fn purge_owned_staging(path: &Path) -> Result<()> {
+    match fs::symlink_metadata(path) {
+        Ok(metadata) if metadata.is_dir() && !is_link(&metadata) => {
+            for stage in marked_stages(path)? {
+                stage.remove()?;
+            }
+        }
+        Ok(_) => {}
+        Err(error) if error.kind() == ErrorKind::NotFound => {}
+        Err(error) => return Err(io_error("uninstall", path, error)),
+    }
+    Ok(())
+}

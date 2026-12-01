@@ -35,6 +35,7 @@ def main():
     parser.add_argument("app_exe", type=Path)
     parser.add_argument("media_bin", type=Path)
     parser.add_argument("destination", type=Path)
+    parser.add_argument("--build-record", type=Path)
     args = parser.parse_args()
     target = args.destination.resolve()
     if not target.is_relative_to(ROOT) or target == ROOT:
@@ -55,7 +56,13 @@ def main():
     for tool in ("ffmpeg", "ffprobe"):
         if hashes[f"bin/{tool}.exe"] != media[f"{tool}_sha256"]:
             raise ValueError(f"{tool} differs from the project pin.")
-    manifest = json.dumps({"scope": "development-unpack", "files": hashes}, indent=2) + "\n"
+    document = {"scope": "development-unpack", "files": hashes}
+    if args.build_record:
+        build = json.loads(args.build_record.read_text(encoding="utf-8"))
+        if build["sha256"] != hashes["iTunesUploadHelper.exe"]:
+            raise ValueError("The executable disagrees with its build record.")
+        document["build"] = build
+    manifest = json.dumps(document, indent=2) + "\n"
     if target.exists():
         record = target / "manifest.json"
         if (record.is_file() and record.read_text(encoding="utf-8") == manifest

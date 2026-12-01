@@ -195,6 +195,62 @@ struct SavedReport {
     report: SavedItem,
 }
 
+#[cfg(windows)]
+pub(super) fn purge_owned_records(directory: &Path) -> Result<()> {
+    use std::io::ErrorKind;
+
+    let entries = match fs::read_dir(directory) {
+        Ok(entries) => {
+            checked_directory(directory)?;
+            entries
+        }
+        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(()),
+        Err(error) => return Err(io_error("uninstall", directory, error)),
+    };
+    for entry in entries {
+        let entry = entry.map_err(|error| io_error("uninstall", directory, error))?;
+        let path = entry.path();
+        let name = entry.file_name();
+        let is_job = name
+            .to_str()
+            .and_then(|name| name.strip_prefix("job-"))
+            .is_some_and(|suffix| {
+                suffix.len() == 16 && suffix.bytes().all(|byte| byte.is_ascii_hexdigit())
+            });
+        if !is_job || checked_directory(&path).is_err() {
+            continue;
+        }
+        let state = path.join("state.json");
+        let Ok(Some(journal)) = read_json::<Journal>(&state, STATE_FILE_LIMIT) else {
+            continue;
+        };
+        if journal.schema != JOB_SCHEMA
+            || name != std::ffi::OsStr::new(&journal.snapshot.id)
+            || journal.snapshot.items.len() != journal.seeds.len()
+        {
+            continue;
+        }
+        for (index, item) in journal.snapshot.items.iter().enumerate() {
+            let report = path.join(format!("result-{index}.json"));
+            if read_json::<SavedReport>(&report, RESULT_FILE_LIMIT).is_ok_and(|saved| {
+                saved.is_some_and(|saved| {
+                    saved.report.plan_id == item.plan.plan_id
+                        && saved.report.revision == item.plan.revision
+                })
+            }) {
+                fs::remove_file(&report).map_err(|error| io_error("uninstall", &report, error))?;
+            }
+        }
+        fs::remove_file(&state).map_err(|error| io_error("uninstall", &state, error))?;
+        match fs::remove_dir(&path) {
+            Ok(()) => {}
+            Err(error) if error.kind() == ErrorKind::DirectoryNotEmpty => {}
+            Err(error) => return Err(io_error("uninstall", &path, error)),
+        }
+    }
+    Ok(())
+}
+
 #[derive(Deserialize)]
 struct SavedItem {
     plan_id: String,

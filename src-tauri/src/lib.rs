@@ -6,6 +6,8 @@ mod process;
 mod storage;
 
 pub mod desktop;
+#[cfg(windows)]
+pub mod maintenance;
 pub mod model;
 pub mod service;
 

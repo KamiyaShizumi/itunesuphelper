@@ -1,5 +1,36 @@
 # 开发交接
 
+## 2026-12-02 Codex 继续 M4
+
+- 用户决定由 Codex 继续收尾，本轮无需回交 Antigravity。已检查的前端及锁文件以独立基线 `a54f822` 纳入本地 `main`。
+- Apple Music 为客户端验收目标，用户确认通过并免本轮客户端实测。两份本地合成样本的编码与标签已独立核对。在 Apple Music 未提交导入。
+- Windows 10 22H2 实测 `0.0.0.003` Unpack 启动及 Install 安装、`0.0.0.002` 升级、拒绝降级、占用保护和默认卸载。版本校验、同一二进制复用、保留文件的核对和复验方式见 [Windows 桌面集成](DESKTOP-INTEGRATION.md)。
+
+## 2026-12-01 首次桌面联调（Codex）
+
+- IPC v1 已接入真实 Windows 桌面。Windows 10 22H2 实测 WAV 导出 ALAC，独立解码比对采样值一致。构建方式、运行数据和剩余验收项见 [Windows 桌面集成](DESKTOP-INTEGRATION.md)。
+
+## 2026-11-29 M3 正式前端完成（Antigravity）
+
+- **前端工程与职责边界**：在项目根目录建立 Vite + React 19 + TypeScript 工程（`package.json`、`vite.config.ts`、`tsconfig.json`、`index.html`、`src/`）。严格通过 `ipc/v1/types.ts` 和注入的 `Backend` 接口通信，未在前端复制音频探测、编码规划、大小判定或标签处理逻辑；未修改 `src-tauri/`、`ipc/v1/*`、`art/icon/*`、`INST.md`、`SPEC.md`、`LICENSE`。
+- **视觉、字体与自有控件**：采用轻量桌面工具视觉方案（支持系统浅色/深色主题、`prefers-reduced-motion`、高 DPI 及 200% 缩放）；内置离线开源字体 `@fontsource/ibm-plex-sans`、`@fontsource/ibm-plex-mono` 与 `@fontsource-variable/noto-sans-sc`（SIL OFL 1.1），无在线字体依赖。全部交互控件（`AppButton`、`AppSegmentedControl`、`AppSwitch`、`AppCheckbox`、`AppDropdown`、`AppDialog`、`AppProgressBar`、`AppPathBrowser`）均为应用自有实现，零原生 `<select>` 或 `<input type="file">`。
+- **功能覆盖**：
+  - 拖放与自绘路径选择器（`AppPathBrowser`）支持多文件/目录导入与可写输出目录选择。
+  - 队列展示源编码分类、采样率、有效位深（未知显式标注）、声道、时长、十进制字节大小及标签/封面数；支持单曲/批量预设覆盖与恢复自动推荐，选择有损时才显示两档压缩率。
+  - 导出前预检面板逐项展示 SPEC 第 6 节三档 200 MB 原文提示（中文原文保留，英文对应本地化）、`alac_precision` 预计参数变化、建议模式切换重算及逐项允许/跳过。
+  - 转换中界面支持不定进度条、逐项阶段与重试次数展示、任务取消以及任务中 `final` 超限确认与重连恢复。
+  - 完成面板实现三层渐进展开（批次摘要与“打开输出路径” → 逐文件完整输入/输出与音频/标签/200 MB 核验详情 → 真实执行命令与复制）；模拟后端明确标示 `MOCK` / 演示数据提示。
+  - 设置与关于界面实现自动推荐开关、默认输出目录、中英切换、存储与缓存分类清理（带清理前确认与受保护项说明），以及 B03 正式图标、开发者链接 `https://github.com/KamiyaShizumi` 和离线 `GPL-3.0-or-later` 许可证全文。
+- **已运行验证**（均在 2026-12-01 文案去防御化迭代后通过）：
+  - `npm.cmd run typecheck`（`tsc --noEmit && tsc --project ipc/tsconfig.json`）：通过。
+  - `npm.cmd run test`（Vitest + React Testing Library 6 项端到端集成测试，覆盖无原生控件断言、路径面包屑导航、混合导入、自动开关刷新、32→24 位确认与参数对比矩阵、三档 200 MB 原文及高压缩失败隔离、任务中最终确认与取消保留已提交项、缺失标签警告、三层完成面板与全部展开、缓存清理、中英切换及关于页）：6/6 通过。
+  - `npm.cmd run test:ipc`（`tests/ipc-mock.test.mjs`）：8 通过，1 跳过（`ITUNES_IPC_SAMPLE` 未设置）。
+  - `npm.cmd run build`（`vite build` 输出至 `dist/`）：通过。
+  - 浏览器实测 `http://localhost:5173/`（1280×800）：零控制台错误；完成队列对齐表、下拉菜单视口自适应翻转、路径面包屑、预检状态边框与中文提示、完成面板输入/输出对比矩阵、命令卡片标题栏复制按钮及设置存储分类表等界面验收。
+  - 文案去防御化：重写 `src/i18n/zh-CN.ts` 与 `src/i18n/en.ts` 的冗长声明、重复提示与生硬错误文案为自然平实语气，同时严格保留 SPEC 第 6 节三段 200 MB 中文原文、GPL-3.0-or-later 授权声明与真实失败/降级披露。
+- **M4 桌面集成待办（Codex）**：
+  - 在 Tauri 2 桌面入口注入 `TauriTransport`（`window.__ITUNES_TAURI_TRANSPORT__` 或 `connectDesktopBackend({ invoke, listen })`），将 `dist/` 作为 `frontendDist`，并在 `src-tauri/` 注册全部 `IPC v1` 命令、`job-event` 事件与 B03 `icon.ico` / `icon.png` 资源。
+
 ## 2026-11-29 前端交接就绪
 
 - M3 可以开始。[Antigravity 交接入口](ANTIGRAVITY.md) 包含工程入口、职责、图标和联调场景。IPC v1 的类型、模拟后端和 Tauri 调用适配器位于 `ipc/v1/`。核心 Source、Audio、ExportPlan、ExportReport 字段已与实际 Rust 审计输出对照。

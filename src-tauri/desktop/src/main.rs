@@ -47,12 +47,17 @@ fn main() {
 }
 
 fn run() -> Result<(), Box<dyn Error>> {
-    let root = app_root()?;
+    let program = executable_directory()?;
+    #[cfg(windows)]
+    let root = itunes_upload_helper_core::maintenance::application_root(&program)?;
+    #[cfg(not(windows))]
+    let root = program.clone();
     register(tauri::Builder::default())
         .setup(move |app| {
             let handle = app.handle().clone();
-            let backend = DesktopBackend::open(
+            let backend = DesktopBackend::open_with_media(
                 &root,
+                &program.join("bin"),
                 BuildInfo {
                     version: option_env!("ITUNES_BUILD_VERSION"),
                     build_week_utc: option_env!("ITUNES_BUILD_WEEK_UTC"),
@@ -127,7 +132,7 @@ fn run() -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-fn app_root() -> std::io::Result<PathBuf> {
+fn executable_directory() -> std::io::Result<PathBuf> {
     let executable = std::env::current_exe()?;
     executable
         .parent()
