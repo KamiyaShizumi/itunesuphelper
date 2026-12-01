@@ -1,0 +1,107 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+
+:root {
+  color-scheme: light dark;
+
+  --font-sans: "IBM Plex Sans", "Noto Sans SC Variable", "Noto Sans SC", "Microsoft YaHei UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+
+  --surface-window: #F3F4F6;
+  --surface-workspace: #FFFFFF;
+  --surface-recessed: #EAECEF;
+  --surface-elevated: #FFFFFF;
+  --surface-hover: #F5F7FA;
+
+  --border-subtle: #DCDFE5;
+  --border-strong: #C3C8D1;
+
+  --ink-primary: #16191F;
+  --ink-secondary: #545C69;
+  --ink-muted: #6E7685;
+
+  --accent-primary: #1C5ED6;
+  --accent-hover: #174EB5;
+  --accent-soft: #EBF2FF;
+  --accent-ink: #FFFFFF;
+
+  --status-ok: #16794F;
+  --status-ok-bg: #EAF6F0;
+  --status-warn: #A85D00;
+  --status-warn-bg: #FEF5E7;
+  --status-error: #C42B2B;
+  --status-error-bg: #FDECEC;
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+
+  --shadow-popover: 0 8px 24px rgba(15, 23, 42, 0.14), 0 1px 3px rgba(15, 23, 42, 0.08);
+  --shadow-dialog: 0 18px 48px rgba(15, 23, 42, 0.22), 0 2px 8px rgba(15, 23, 42, 0.1);
+  --backdrop-scrim: rgba(15, 23, 42, 0.36);
+
+  --focus-ring: 2px solid var(--accent-primary);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --surface-window: #1C1E23;
+    --surface-workspace: #23262D;
+    --surface-recessed: #16181C;
+    --surface-elevated: #2A2E37;
+    --surface-hover: #2C303A;
+
+    --border-subtle: #333844;
+    --border-strong: #464D5D;
+
+    --ink-primary: #ECEFF4;
+    --ink-secondary: #A5AEBC;
+    --ink-muted: #828C9C;
+
+    --accent-primary: #4F8BFF;
+    --accent-hover: #6BA0FF;
+    --accent-soft: rgba(79, 139, 255, 0.16);
+    --accent-ink: #0E1420;
+
+    --status-ok: #38B87C;
+    --status-ok-bg: rgba(56, 184, 124, 0.14);
+    --status-warn: #E5A038;
+    --status-warn-bg: rgba(229, 160, 56, 0.15);
+    --status-error: #F06464;
+    --status-error-bg: rgba(240, 100, 100, 0.16);
+
+    --shadow-popover: 0 10px 28px rgba(0, 0, 0, 0.44), 0 1px 4px rgba(0, 0, 0, 0.3);
+    --shadow-dialog: 0 22px 54px rgba(0, 0, 0, 0.6), 0 2px 10px rgba(0, 0, 0, 0.4);
+    --backdrop-scrim: rgba(7, 9, 13, 0.64);
+  }
+}
+
+:root[data-theme="dark"] {
+  --surface-window: #1C1E23;
+  --surface-workspace: #23262D;
+  --surface-recessed: #16181C;
+  --surface-elevated: #2A2E37;
+  --surface-hover: #2C303A;
+
+  --border-subtle: #333844;
+  --border-strong: #464D5D;
+
+  --ink-primary: #ECEFF4;
+  --ink-secondary: #A5AEBC;
+  --ink-muted: #828C9C;
+
+  --accent-primary: #4F8BFF;
+  --accent-hover: #6BA0FF;
+  --accent-soft: rgba(79, 139, 255, 0.16);
+  --accent-ink: #0E1420;
+
+  --status-ok: #38B87C;
+  --status-ok-bg: rgba(56, 184, 124, 0.14);
+  --status-warn: #E5A038;
+  --status-warn-bg: rgba(229, 160, 56, 0.15);
+  --status-error: #F06464;
+  --status-error-bg: rgba(240, 100, 100, 0.16);
+
+  --shadow-popover: 0 10px 28px rgba(0, 0, 0, 0.44), 0 1px 4px rgba(0, 0, 0, 0.3);
+  --shadow-dialog: 0 22px 54px rgba(0, 0, 0, 0.6), 0 2px 10px rgba(0, 0, 0, 0.4);
+  --backdrop-scrim: rgba(7, 9, 13, 0.64);
+}
