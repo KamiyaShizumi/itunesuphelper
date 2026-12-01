@@ -1,12 +1,13 @@
 # 前后端 IPC v1
 
-M3 以 [TypeScript 契约](../ipc/v1/types.ts) 和 [模拟后端](../ipc/v1/mock.ts) 并行开发。Rust 已通过审计命令提供音频探测、预检及单文件转码。TypeScript 复用其 Source、Audio、ExportPlan 和 ExportReport 字段。应用设置、批次管理与本机桌面命令的生产接入由 Codex 后续完成。
+浏览器开发使用 [模拟后端](../ipc/v1/mock.ts)，Windows 桌面使用 [Rust 后端](../src-tauri/src/desktop/mod.rs) 和 [Tauri 入口](../src-tauri/desktop/src/main.rs)。[TypeScript 契约](../ipc/v1/types.ts) 复用 Rust 的 Source、Audio、ExportPlan 和 ExportReport 字段。
 
 ## 传输
 
 - React 入口注入同一个 `Backend` 实例。浏览器开发使用 `createMockBackend()`，桌面入口通过 `connectDesktopBackend({ invoke, listen })` 接入 Tauri 2。启动握手 `get_backend_info` 返回版本及模式，版本不匹配时显示错误。
 - Tauri 命令形如 `invoke("get_job", { request: { ipc_version: 1, payload: { job_id } } })`。Rust 命令的业务参数为 `request`，内层 DTO 字段采用 snake_case。失败采用 `{ code, message }`，前端以 `code` 匹配本地化文字，诊断详情按纯文本呈现。[Tauri 调用 Rust](https://v2.tauri.app/develop/calling-rust/)
 - `subscribe` 订阅 `job-event`，返回解除订阅函数。事件携带 `{ ipc_version, snapshot }`。重连先订阅再读取 `list_jobs` 或 `get_job`，事件和读取结果按任务 ID 合并，采用每个任务收到的最高 `sequence`。离开页面时解除订阅。[Tauri 事件订阅](https://v2.tauri.app/develop/calling-frontend/)
+- 桌面端可通过 `subscribeInputDrop` 订阅窗口的 `input-drop` 事件。事件携带 `{ paths }`，为 Windows 本机拖放提供实际路径，接收后沿用 `discover_inputs` 的验证与探测。
 
 ## 命令
 

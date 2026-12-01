@@ -25,10 +25,14 @@ const MAX_SCAN_DEPTH: usize = 32;
 const MAX_SELECTIONS: usize = 128;
 const AAC_MIN_BITRATE_PER_CHANNEL: u64 = 8_000;
 const MUX_RESERVE: u64 = 65_536;
+pub(crate) const STAGE_MARKER: &str = ".itunes-stage-v1";
+pub(crate) const STAGE_MARKER_CONTENT: &[u8] = b"iTunes Upload Helper audio staging v1\n";
 
 pub struct AudioService {
     tools: MediaTools,
     scratch: PathBuf,
+    #[cfg(test)]
+    pub(crate) output_test_limit: Option<u64>,
 }
 
 impl AudioService {
@@ -36,7 +40,35 @@ impl AudioService {
         let root = checked_directory(app_root)?;
         let scratch = storage::created_directory(&root, "temp".as_ref())?;
         let tools = MediaTools::load(bin, media_pin, &scratch)?;
-        Ok(Self { tools, scratch })
+        Ok(Self {
+            tools,
+            scratch,
+            #[cfg(test)]
+            output_test_limit: None,
+        })
+    }
+
+    pub(crate) fn from_bundled_pin(root: &Path, pin: &[u8]) -> Result<Self> {
+        let scratch = storage::created_directory(root, "temp".as_ref())?;
+        let tools = MediaTools::load_pin(&root.join("bin"), pin, &scratch)?;
+        Ok(Self {
+            tools,
+            scratch,
+            #[cfg(test)]
+            output_test_limit: None,
+        })
+    }
+
+    pub(crate) fn tools_version(&self) -> &str {
+        &self.tools.version
+    }
+
+    fn output_reaches_limit(&self, bytes: u64) -> bool {
+        #[cfg(test)]
+        if let Some(limit) = self.output_test_limit {
+            return bytes >= limit;
+        }
+        reaches_size_limit(bytes)
     }
 
     pub fn discover_inputs(&self, paths: &[PathBuf], cancel: &Cancellation) -> Result<Discovery> {
@@ -234,6 +266,17 @@ impl AudioService {
         cancel: &Cancellation,
         progress: impl FnMut(Progress),
     ) -> ExportReport {
+        self.export_with_confirmation(plan, confirmations, cancel, progress, |_, _| Ok(None))
+    }
+
+    pub(crate) fn export_with_confirmation(
+        &self,
+        plan: &ExportPlan,
+        confirmations: &[Confirmation],
+        cancel: &Cancellation,
+        progress: impl FnMut(Progress),
+        confirm_final: impl FnMut(&Warning, u64) -> Result<Option<bool>>,
+    ) -> ExportReport {
         let mut report = ExportReport {
             plan_id: plan.id.clone(),
             revision: plan.revision,
@@ -255,7 +298,14 @@ impl AudioService {
             commands: Vec::new(),
             tools_version: self.tools.version.clone(),
         };
-        match self.export(plan, confirmations, cancel, progress, &mut report) {
+        match self.export(
+            plan,
+            confirmations,
+            cancel,
+            progress,
+            confirm_final,
+            &mut report,
+        ) {
             Ok(state) => report.state = state,
             Err(error) => {
                 if error.code == "cancelled" {
@@ -273,6 +323,7 @@ impl AudioService {
         confirmations: &[Confirmation],
         cancel: &Cancellation,
         mut progress: impl FnMut(Progress),
+        mut confirm_final: impl FnMut(&Warning, u64) -> Result<Option<bool>>,
         report: &mut ExportReport,
     ) -> Result<ExportState> {
         cancel.check()?;
@@ -307,6 +358,9 @@ impl AudioService {
             .tempdir_in(&self.scratch)
             .map_err(|error| io_error("create_temp", &self.scratch, error))?;
         let scratch = working.path();
+        let marker = scratch.join(STAGE_MARKER);
+        fs::write(&marker, STAGE_MARKER_CONTENT)
+            .map_err(|error| io_error("create_temp", &marker, error))?;
         let probe = media::probe(
             &source.path,
             &self.tools,
@@ -377,41 +431,29 @@ impl AudioService {
                 .expect("attempt was recorded")
                 .final_bytes = Some(actual_bytes);
             report.actual_bytes = Some(actual_bytes);
-            if reaches_size_limit(actual_bytes) {
-                if plan.preset == Preset::AacHigh {
-                    if number < max_attempts {
-                        if let Some(next) = next_high_bitrate(
-                            strategy,
-                            bitrate,
-                            actual_bytes,
-                            tags.estimated_bytes,
-                            source.audio.channels,
-                        ) {
-                            fs::remove_file(&staged)
-                                .map_err(|error| io_error("output_cleanup", &staged, error))?;
-                            strategy = Strategy::EncodeAac;
-                            bitrate = Some(next);
-                            continue;
-                        }
+            if self.output_reaches_limit(actual_bytes) && plan.preset == Preset::AacHigh {
+                if number < max_attempts {
+                    if let Some(next) = next_high_bitrate(
+                        strategy,
+                        bitrate,
+                        actual_bytes,
+                        tags.estimated_bytes,
+                        source.audio.channels,
+                    ) {
+                        fs::remove_file(&staged)
+                            .map_err(|error| io_error("output_cleanup", &staged, error))?;
+                        strategy = Strategy::EncodeAac;
+                        bitrate = Some(next);
+                        continue;
                     }
-                    report
-                        .warnings
-                        .push(size_warning(source, plan.preset).message);
-                    return Err(Failure::new(
-                        "size_target_unreachable",
-                        "High compression could not reach fewer than 200,000,000 bytes.",
-                    ));
-                }
-                if !report
-                    .accepted_confirmations
-                    .contains(&ConfirmationKind::SizeLimit)
-                {
-                    report.required_confirmation = Some(size_warning(source, plan.preset));
-                    return Ok(ExportState::NeedsConfirmation);
                 }
                 report
                     .warnings
-                    .push("The confirmed output exceeds the 200 MB threshold.".into());
+                    .push(size_warning(source, plan.preset).message);
+                return Err(Failure::new(
+                    "size_target_unreachable",
+                    "High compression could not reach fewer than 200,000,000 bytes.",
+                ));
             }
             notify(Stage::Verifying, number);
             let output =
@@ -435,8 +477,29 @@ impl AudioService {
                 &mut report.warnings,
             )?;
             let tag_report = tags.verify(&staged);
-            let warn = tag_report.has_warnings() || !report.warnings.is_empty();
+            let tag_warning = tag_report.has_warnings();
             report.tags = Some(tag_report);
+            if self.output_reaches_limit(actual_bytes) {
+                if !report
+                    .accepted_confirmations
+                    .contains(&ConfirmationKind::SizeLimit)
+                {
+                    let warning = size_warning(source, plan.preset);
+                    match confirm_final(&warning, actual_bytes)? {
+                        Some(true) => report
+                            .accepted_confirmations
+                            .push(ConfirmationKind::SizeLimit),
+                        Some(false) => return Ok(ExportState::Cancelled),
+                        None => {
+                            report.required_confirmation = Some(warning);
+                            return Ok(ExportState::NeedsConfirmation);
+                        }
+                    }
+                }
+                report
+                    .warnings
+                    .push("The confirmed output exceeds the 200 MB threshold.".into());
+            }
             ensure_source(source, cancel)?;
             notify(Stage::Committing, number);
             let output =
@@ -444,7 +507,7 @@ impl AudioService {
                     cancel.check()
                 })?;
             report.output_path = Some(output);
-            return Ok(if warn {
+            return Ok(if tag_warning || !report.warnings.is_empty() {
                 ExportState::CompletedWithWarnings
             } else {
                 ExportState::Completed

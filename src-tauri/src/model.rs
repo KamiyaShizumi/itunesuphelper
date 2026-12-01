@@ -124,7 +124,7 @@ pub enum ConfirmationKind {
     AlacPrecision,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct Warning {
     pub kind: ConfirmationKind,
     pub message: String,

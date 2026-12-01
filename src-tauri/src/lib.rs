@@ -5,6 +5,7 @@ mod metadata;
 mod process;
 mod storage;
 
+pub mod desktop;
 pub mod model;
 pub mod service;
 

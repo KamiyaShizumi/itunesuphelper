@@ -5,7 +5,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { connectDesktopBackend } from "../ipc/v1/desktop.ts";
 import { createMockBackend, MOCK_PATHS } from "../ipc/v1/mock.ts";
-import { IPC_VERSION, JOB_EVENT } from "../ipc/v1/types.ts";
+import { INPUT_DROP_EVENT, IPC_VERSION, JOB_EVENT } from "../ipc/v1/types.ts";
 
 const createBackend = () => createMockBackend({ stageDelayMs: 2 });
 
@@ -229,6 +229,28 @@ test("cleanup acts only on fixture-owned bytes and About marks unavailable build
   const about = await app.invoke("get_about", {});
   assert.equal(about.version, null);
   assert.equal(about.license, "GPL-3.0-or-later");
+});
+
+test("desktop file drops forward the native path list", async () => {
+  const observed = [];
+  let receive;
+  let disposed = false;
+  const backend = await connectDesktopBackend({
+    invoke: async () => ({ ipc_version: IPC_VERSION, mode: "desktop" }),
+    async listen(event, handler) {
+      assert.equal(event, INPUT_DROP_EVENT);
+      receive = handler;
+      return () => { disposed = true; };
+    },
+  });
+  const unlisten = await backend.subscribeInputDrop((paths) => observed.push(paths));
+  receive({ payload: null });
+  receive({ payload: { paths: [] } });
+  receive({ payload: { paths: ["C:\\one.wav", 55] } });
+  receive({ payload: { paths: ["C:\\样本.wav", "C:\\Audio"] } });
+  unlisten();
+  assert.deepEqual(observed, [["C:\\样本.wav", "C:\\Audio"]]);
+  assert.equal(disposed, true);
 });
 
 const ipcSample = process.env.ITUNES_IPC_SAMPLE;

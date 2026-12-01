@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { IPC_VERSION, JOB_EVENT } from "./types.ts";
+import { INPUT_DROP_EVENT, IPC_VERSION, JOB_EVENT } from "./types.ts";
 import type { Backend, CommandName, Failure, JobEvent, Request, Response } from "./types.ts";
 
 export interface TauriTransport {
@@ -35,6 +35,18 @@ export async function connectDesktopBackend(transport: TauriTransport): Promise<
         return await transport.listen<JobEvent>(JOB_EVENT, ({ payload }) => {
           if (payload?.ipc_version === IPC_VERSION && payload.snapshot) {
             listener(payload);
+          }
+        });
+      } catch (error) {
+        throw failure(error);
+      }
+    },
+    async subscribeInputDrop(listener) {
+      try {
+        return await transport.listen<{ paths: string[] }>(INPUT_DROP_EVENT, ({ payload }) => {
+          if (Array.isArray(payload?.paths) && payload.paths.length > 0
+              && payload.paths.every((path) => typeof path === "string")) {
+            listener(payload.paths);
           }
         });
       } catch (error) {

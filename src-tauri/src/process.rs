@@ -63,10 +63,14 @@ struct Pin {
 impl MediaTools {
     /// The caller is the trusted app bootstrap or the local audit CLI.
     pub fn load(bin_directory: &Path, manifest: &Path, scratch: &Path) -> Result<Self> {
-        let directory = checked_directory(bin_directory)?;
         let pin_data =
             std::fs::read(manifest).map_err(|err| io_error("media_pin", manifest, err))?;
-        let pin: Pin = serde_json::from_slice(&pin_data)
+        Self::load_pin(bin_directory, &pin_data, scratch)
+    }
+
+    pub(crate) fn load_pin(bin_directory: &Path, pin_data: &[u8], scratch: &Path) -> Result<Self> {
+        let directory = checked_directory(bin_directory)?;
+        let pin: Pin = serde_json::from_slice(pin_data)
             .map_err(|err| Failure::new("media_pin", err.to_string()))?;
         let extension = std::env::consts::EXE_SUFFIX;
         let ffmpeg = directory.join(format!("ffmpeg{extension}"));

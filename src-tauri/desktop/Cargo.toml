@@ -1,0 +1,19 @@
+[package]
+name = "itunes-upload-helper"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.92"
+publish = false
+license = "GPL-3.0-or-later"
+description = "Windows desktop application for iTunes Upload Helper"
+
+[build-dependencies]
+tauri-build = "=2.8.0"
+
+[dependencies]
+itunes-upload-helper-core = { path = ".." }
+serde_json = "1"
+tauri = { version = "=2.13.0", default-features = false, features = ["wry", "custom-protocol", "compression"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }

@@ -2,6 +2,7 @@
 
 export const IPC_VERSION = 1;
 export const JOB_EVENT = "job-event";
+export const INPUT_DROP_EVENT = "input-drop";
 
 export type Preset = "lossless" | "aac_low" | "aac_high";
 export type SourceKind = "lossless" | "lossy" | "unknown";
@@ -251,4 +252,5 @@ export interface Backend {
   mode: "mock" | "desktop";
   invoke<K extends CommandName>(command: K, request: Request<K>): Promise<Response<K>>;
   subscribe(listener: (event: JobEvent) => void): Promise<() => void>;
+  subscribeInputDrop?(listener: (paths: string[]) => void): Promise<() => void>;
 }

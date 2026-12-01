@@ -1,0 +1,25 @@
+{
+  "identifier": "main",
+  "description": "Only the local app window can subscribe to events and call application IPC.",
+  "windows": ["main"],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "allow-get-backend-info",
+    "allow-get-settings",
+    "allow-update-settings",
+    "allow-discover-inputs",
+    "allow-plan-export",
+    "allow-start-export",
+    "allow-list-jobs",
+    "allow-get-job",
+    "allow-resolve-confirmation",
+    "allow-cancel-job",
+    "allow-get-result-details",
+    "allow-browse-directory",
+    "allow-open-output-directory",
+    "allow-get-storage-usage",
+    "allow-clean-storage",
+    "allow-get-about"
+  ]
+}
