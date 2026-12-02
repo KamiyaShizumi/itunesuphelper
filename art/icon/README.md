@@ -13,10 +13,10 @@
 
 用内置 OpenAI ImageGen 独立生成九张透明 PNG。按 SPEC 第 9.3 节保留用户指定的千禧 Aqua 材质，并参考 Apple HIG 检查居中的主体、清晰轮廓与小尺寸辨识。[Apple HIG App icons](https://developer.apple.com/design/human-interface-guidelines/app-icons)
 
-- [九款候选对照](overview.png)
-- Aqua Glass [浅色尺寸预览](sizes-a-light.png) / [深色尺寸预览](sizes-a-dark.png)
-- Millennium Mascot [浅色尺寸预览](sizes-b-light.png) / [深色尺寸预览](sizes-b-dark.png)
-- Retro Multimedia [浅色尺寸预览](sizes-c-light.png) / [深色尺寸预览](sizes-c-dark.png)
+- [九款候选对照](previews/overview.png)
+- Aqua Glass [浅色尺寸预览](previews/sizes-a-light.png) / [深色尺寸预览](previews/sizes-a-dark.png)
+- Millennium Mascot [浅色尺寸预览](previews/sizes-b-light.png) / [深色尺寸预览](previews/sizes-b-dark.png)
+- Retro Multimedia [浅色尺寸预览](previews/sizes-c-light.png) / [深色尺寸预览](previews/sizes-c-dark.png)
 - [生成提示、各图原始尺寸、工具及 SHA-256](candidates.json)
 
 | 候选 | 特征与缩小观察 |

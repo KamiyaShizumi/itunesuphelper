@@ -86,7 +86,10 @@ def build(args, work):
 
     base = tomllib.loads((ROOT / DESKTOP / "Cargo.toml").read_text(encoding="utf-8"))
     base_version = tuple(map(int, base["package"]["version"].split(".")))
-    version = next_version(base_version, (path.name for path in work.iterdir() if path.is_dir()))
+    records = [path.name for path in work.iterdir() if path.is_dir()]
+    tags = git("tag", "--list", "v*").splitlines()
+    records.extend(tag.removeprefix("v") for tag in tags)
+    version = next_version(base_version, records)
     record = work / version
     record.mkdir()
 

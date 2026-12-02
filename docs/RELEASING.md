@@ -1,0 +1,26 @@
+# 版本发布
+
+GitHub 私有仓库为 [KamiyaShizumi/itunesuphelper](https://github.com/KamiyaShizumi/itunesuphelper)。在共享 `main` 上保留原始提交历史。每个 [Release](https://github.com/KamiyaShizumi/itunesuphelper/releases) 以完整四段版本为标题，标签形如 `v0.0.0.008`。
+
+## 源码预发布
+
+1. 核对项目工作树、[测试结果](TESTING.md)和远端可见性。用 [Windows 构建流程](DESKTOP-INTEGRATION.md#版本与本地打包)生成四段版本及 `build.json`。
+2. 用构建记录的 `commit` 创建带注释的版本标签。将 `main` 与标签推送到私有仓库。核对远端标签解析到同一个提交。
+3. 从该标签生成带版本号的源码 ZIP。为源码 ZIP 与构建记录生成 SHA-256 清单。发布说明写明实际测过的平台、产物范围与已知缺项。
+4. 在 GitHub 创建同版本的预发布。核对标题、标签、私有仓库状态、附件名称和下载校验值。
+
+需要本地重建时，用 Git 克隆并检出相应标签，再按构建说明运行。源码 ZIP 便于查看与校验；构建脚本使用 Git 提供提交身份和版本记录。重新构建会分配更高的第四段。
+
+## 安装包与依赖来源
+
+本地完整安装包由已验证的主程序、固定媒体工具、NSIS 安装框架和相应许可证组成。向 Release 添加完整安装包前，核对与该二进制对应的源码、第三方构建材料和 [SPEC 第 14.3.2 节及第 16 节](../SPEC.md)的发行要求。
+
+| 内容 | 版本、来源与许可证 |
+| --- | --- |
+| iTunes Upload Helper | 本仓库对应标签。主项目使用 [GPL-3.0-or-later](../LICENSE)，依赖版本由两份 Cargo 锁文件和 [npm 锁文件](../package-lock.json)记录。 |
+| FFmpeg 与 ffprobe | Gyan 9.1 Essentials，带 GPL v3 选项的静态构建。[项目锁定清单](../tooling/media-tools.windows-x64.json)记录归档和两个可执行文件的校验值。[官方构建](https://github.com/GyanD/codexffmpeg/releases/tag/9.1)列出 [FFmpeg 源码提交](https://github.com/FFmpeg/FFmpeg/commit/74e4393595)和外部库。 |
+| NSIS | 使用 [NSIS 3.13 官方归档](https://sourceforge.net/projects/nsis/files/NSIS%203/3.13/nsis-3.13.zip/download)，安装包附带该版本的 `COPYING`。[归档校验值](DESKTOP-INTEGRATION.md#版本与本地打包) |
+| IBM Plex Sans、IBM Plex Mono、Noto Sans SC | 通过 [npm 锁文件](../package-lock.json)固定的 Fontsource 字体，安装包附 SIL OFL 许可证。 |
+| WebView2 | 来自目标系统的 Microsoft WebView2 运行时。[Tauri Windows 构建前提](https://v2.tauri.app/start/prerequisites/#windows) |
+
+当前 Gyan 构建的发行页提供 FFmpeg 主项目的源码提交和所用外部库名单。已核对的附件为预编译归档，仍缺该构建所用外部库的确切源码、补丁和构建脚本。现阶段 GitHub Release 提供源码和版本校验材料，完整安装包用于本地验证。[Gyan 9.1 发布附件](https://github.com/GyanD/codexffmpeg/releases/expanded_assets/9.1) [FFmpeg 许可证说明](https://ffmpeg.org/legal.html)

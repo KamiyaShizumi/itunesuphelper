@@ -1,30 +1,32 @@
 # Windows 桌面集成
 
+## 版本与本地打包
+
+在 Git 检出的项目根目录使用 x64 MSVC 开发环境。准备 Python 3.11 或更新版本、Visual Studio Build Tools、Windows SDK、WebView2、Rust 1.92 或更新版本及 Node.js。新设备先核对 `cargo -V` 和 `rustc -vV`。[Tauri Windows 构建前提](https://v2.tauri.app/start/prerequisites/#windows)
+
+```powershell
+$env:CARGO_TARGET_DIR = Join-Path (Get-Location) .work/target-desktop
+npm.cmd ci
+python scripts/desktop_build.py
+cargo rustc --locked --manifest-path src-tauri/Cargo.toml --release --target x86_64-pc-windows-msvc --bin itunes-maintenance -- -C target-feature=+crt-static
+python scripts/package_desktop.py VERSION $env:FFMPEG_9_1_ESSENTIALS_BIN --makensis MAKENSIS --maintenance .work/target-desktop/x86_64-pc-windows-msvc/release/itunes-maintenance.exe
+```
+
+`VERSION` 取构建输出的完整四段版本。`.work/builds/` 的构建记录及 Git 版本标签共同决定下一个编号。构建脚本锁定本地版本分配，记录 UTC 编译时间、ISO 周、Git 提交、输入摘要和可执行文件 SHA-256。失败构建占用已分配编号。同一构建可复用到 Unpack 和 Install。达到第 999 个构建后，PATCH 进位并从 001 开始。
+
+本机已验证 Rustup 管理的共享 Rust 1.100.1 x64 MSVC。使用 `--dev` 生成调试版。Cargo 依赖已经缓存时可追加 `--offline`。编译输出和 Node 依赖留在本项目。
+
+设置 `FFMPEG_9_1_ESSENTIALS_BIN` 指向 [项目媒体工具清单](../tooling/media-tools.windows-x64.json)所列官方 ZIP 解压后的 `bin`。打包时校验 FFmpeg 和 ffprobe 的 SHA-256，并随包写入许可证。`MAKENSIS` 指向 NSIS 3.13 的 `makensis.exe`，官方归档 SHA-256 为 `ba63dffc4410ee89193e1cb5a41989991bd77c61068da17e3156d136b7b0b3d8`。[NSIS 官方归档](https://sourceforge.net/projects/nsis/files/NSIS%203/3.13/nsis-3.13.zip/download)
+
+候选包落在 `.work/builds/VERSION/`。使用实际运行应用的 Windows 帐户制作暂存目录。确认候选可运行后，可在同一打包命令追加 `--retain-local` 更新 [本地版本目录](../releases/README.md)。升级保护设置、持久任务和用户文件。Install 与 Unpack 都以自身根目录保存运行数据，受清单管理的发布包从 `program/` 启动。
+
+[测试与后端审计](TESTING.md)记录回归命令。[发布流程](RELEASING.md)记录 Git 标签、源码归档和安装包发行要求。
+
 ## 2026-12-01 首次联调
 
 Antigravity 的 React 界面通过 Tauri 2.13.0 接入 IPC v1 的 16 条命令，并接收任务快照。文件选择器使用真实文件系统，Windows 原生拖放把文件路径交给同一套探测流程。Rust 保存设置、批次快照和最终报告。无损及低压缩率成品验证后如需超限确认，继续操作会提交同一份已验证的暂存文件。取消保留已经提交的成品。
 
 在 Windows 10 22H2 x64（19045.6456）使用 WebView2、MSVC 14.44.35207 和 Windows SDK 10.0.26100.0 编译并启动了实际窗口。使用界面选择合成 WAV 和输出目录，程序自动推荐 ALAC，完成后显示「无损已验证」。固定版 ffprobe 独立识别出 48 kHz、16 位、立体声 ALAC，时长 0.5 秒，大小 9,456 字节。源 WAV 与成品解码为相同格式后，PCM 的 SHA-256 均为 `43c1f6e7c5727dffa76853bd3b3723e72042d9ab68423a1748bc0d48bfb1f6d4`。运行数据出现在验证副本的 `data` 和 `runtime/webview2`，真实成品保存在界面所选目录。
-
-## 版本与本地打包
-
-从项目根目录运行。Windows 环境应具备 Python 3.11 或更新版本、x64 MSVC 工具链、Windows SDK、WebView2、Rust 及项目锁定的 Node 依赖。[Tauri Windows 构建前提](https://v2.tauri.app/start/prerequisites/#windows)
-
-```powershell
-npm ci
-python scripts/desktop_build.py
-$env:CARGO_TARGET_DIR = Join-Path (Get-Location) .work/target-desktop
-cargo rustc --locked --manifest-path src-tauri/Cargo.toml --release --target x86_64-pc-windows-msvc --bin itunes-maintenance -- -C target-feature=+crt-static
-python scripts/package_desktop.py VERSION $env:FFMPEG_9_1_ESSENTIALS_BIN --makensis MAKENSIS --maintenance .work/target-desktop/x86_64-pc-windows-msvc/release/itunes-maintenance.exe
-```
-
-`VERSION` 取构建输出的完整四段版本。构建在共享检出的 `.work/builds/` 中锁定版本分配，保存 UTC 实际编译时间、ISO 周、Git 提交、输入摘要和可执行文件 SHA-256。失败构建占用已分配编号。同一构建可复用到 Unpack 和 Install，无需重新编译或编号。达到第 999 个构建后，PATCH 进位并从 001 开始。
-
-本机使用 Rustup 中的共享 Rust 1.100.1 x64 MSVC 和现有 Visual Studio Build Tools。项目原来的 MSVC 编译器副本停用。GNU 和 LLVM 试验版用于不同链接目标的早期验证，原试验记录继续可复现。离线 Desktop 构建用 --offline，可复用项目已验证的 Cargo 源缓存。编译输出和 Node 依赖继续按项目隔离。新设备准备同版本工具后，核对 cargo -V 和 rustc -vV，再运行本节命令。
-
-设置 FFMPEG_9_1_ESSENTIALS_BIN 指向 [项目媒体工具清单](../tooling/media-tools.windows-x64.json) 所列归档的 bin 目录。本机与 Frame Clipper 共用经过校验的 Essentials 版，安装包仍随包带对应可执行文件和许可证。暂存时核验 FFmpeg 和 ffprobe 的 SHA-256，并写入包清单及许可证。`MAKENSIS` 使用已校验的 NSIS 3.13 便携版，官方归档 SHA-256 为 `ba63dffc4410ee89193e1cb5a41989991bd77c61068da17e3156d136b7b0b3d8`。[NSIS 官方归档](https://sourceforge.net/projects/nsis/files/NSIS%203/3.13/nsis-3.13.zip/download)
-
-候选包落在 `.work/builds/VERSION/`。使用实际运行应用的 Windows 帐户制作暂存目录。确认候选可运行后，可在同一打包命令追加 `--retain-local`。这会更新 `releases/iTunesUploadHelper-Unpack-x64/` 下受清单管理的程序文件，保留该目录的设置、任务与用户文件。安装包按前三段保留在 `releases/`。Install 和 Unpack 都以自身根目录保存运行数据，程序入口位于 `program/`。
 
 ## 2026-12-02 本地包验收
 
