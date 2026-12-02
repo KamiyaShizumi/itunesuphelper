@@ -135,7 +135,7 @@ impl Tags {
             .filter(|data| matches!(data, AtomData::UTF8(_) | AtomData::UTF16(_)))
             .count();
         let covers = expected.pictures().map_or(0, Iterator::count);
-        let estimated_bytes = ilst_bytes(&expected)?.len() as u64;
+        let estimated_bytes = serialized_tag_size(&expected)? as u64;
         Ok(Self {
             expected,
             text_values,
@@ -150,8 +150,12 @@ impl Tags {
         if self.expected.is_empty() {
             return Ok(());
         }
-        let ilst = ilst_bytes(&self.expected)?;
-        replace_trailing_moov(output, &ilst).map_err(|error| io_error("write_tags", output, error))
+        replace_trailing_moov(output, self.estimated_bytes as usize, |file| {
+            self.expected
+                .dump_to(file, WriteOptions::default())
+                .map_err(|error| io::Error::other(error.to_string()))
+        })
+        .map_err(|error| io_error("write_tags", output, error))
     }
 
     pub fn verify(&self, output: &Path) -> TagReport {
@@ -203,8 +207,7 @@ fn tag_options() -> ParseOptions {
 fn read_mp4(path: &Path) -> std::result::Result<Ilst, lofty::error::LoftyError> {
     let mut file = File::open(path)?;
     Ok(Mp4File::read_from(&mut file, tag_options())?
-        .ilst()
-        .cloned()
+        .remove_ilst()
         .unwrap_or_default())
 }
 
@@ -319,22 +322,39 @@ fn is_same_value(expected: &AtomData, actual: &AtomData) -> bool {
     }
 }
 
-fn ilst_bytes(tags: &Ilst) -> Result<Vec<u8>> {
-    let mut data = Vec::new();
-    tags.dump_to(&mut data, WriteOptions::default())
+fn serialized_tag_size(tags: &Ilst) -> Result<usize> {
+    #[derive(Default)]
+    struct ByteCount(usize);
+    impl Write for ByteCount {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            self.0 += bytes.len();
+            Ok(bytes.len())
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    let mut size = ByteCount::default();
+    tags.dump_to(&mut size, WriteOptions::default())
         .map_err(|error| Failure::new("tag_serialization", error.to_string()))?;
-    if data.len() > TAG_LIMIT {
+    if size.0 > TAG_LIMIT {
         return Err(Failure::new(
             "tag_size_limit",
             "The recognized tag payload exceeds this build's 24 MiB limit.",
         ));
     }
-    Ok(data)
+    Ok(size.0)
 }
 
 // Only the last, small moov box in our own staged output is read and rewritten.
 // All offsets to the preceding media data are kept unchanged.
-fn replace_trailing_moov(path: &Path, ilst: &[u8]) -> io::Result<()> {
+fn replace_trailing_moov(
+    path: &Path,
+    tag_size: usize,
+    write_tags: impl FnOnce(&mut File) -> io::Result<()>,
+) -> io::Result<()> {
     let mut file = OpenOptions::new().read(true).write(true).open(path)?;
     let length = file.metadata()?.len();
     let mut offset = 0;
@@ -359,13 +379,18 @@ fn replace_trailing_moov(path: &Path, ilst: &[u8]) -> io::Result<()> {
             }
             let mut movie = vec![0; (size - header_size) as usize];
             file.read_exact(&mut movie)?;
-            let (replace, prefix) = prepare_tag_edit(&mut movie, ilst)?;
-            let body_size = movie.len() - replace.len() + prefix.len() + ilst.len();
+            let (replace, prefix) = prepare_tag_edit(&mut movie, tag_size)?;
+            let body_size = movie.len() - replace.len() + prefix.len() + tag_size;
             file.seek(SeekFrom::Start(offset))?;
             write_box_header(&mut file, b"moov", body_size)?;
             file.write_all(&movie[..replace.start])?;
             file.write_all(&prefix)?;
-            file.write_all(ilst)?;
+            write_tags(&mut file)?;
+            if file.stream_position()?
+                != offset + 8 + (replace.start + prefix.len() + tag_size) as u64
+            {
+                return Err(invalid_movie());
+            }
             file.write_all(&movie[replace.end..])?;
             return file.set_len(offset + 8 + body_size as u64);
         }
@@ -390,9 +415,8 @@ fn find_box(movie: &[u8], range: Range<usize>, name: &[u8; 4]) -> io::Result<Opt
     Ok(found)
 }
 
-fn prepare_tag_edit(movie: &mut [u8], ilst: &[u8]) -> io::Result<(Range<usize>, Vec<u8>)> {
-    let (size, _) = split_box(ilst)?;
-    if &ilst[4..8] != b"ilst" || size != ilst.len() {
+fn prepare_tag_edit(movie: &mut [u8], tag_size: usize) -> io::Result<(Range<usize>, Vec<u8>)> {
+    if !(8..=TAG_LIMIT).contains(&tag_size) {
         return Err(invalid_movie());
     }
 
@@ -414,7 +438,7 @@ fn prepare_tag_edit(movie: &mut [u8], ilst: &[u8]) -> io::Result<(Range<usize>, 
     let mut prefix = Vec::new();
     if meta.is_none() {
         const HANDLER: &[u8] = b"\0\0\0\0\0\0\0\0mdirappl\0\0\0\0\0\0\0\0\0";
-        let meta_body_size = 4 + 8 + HANDLER.len() + ilst.len();
+        let meta_body_size = 4 + 8 + HANDLER.len() + tag_size;
         if udta.is_none() {
             write_box_header(&mut prefix, b"udta", 8 + meta_body_size)?;
         }
@@ -424,7 +448,7 @@ fn prepare_tag_edit(movie: &mut [u8], ilst: &[u8]) -> io::Result<(Range<usize>, 
         prefix.extend_from_slice(HANDLER);
     }
 
-    let inserted = prefix.len() + ilst.len();
+    let inserted = prefix.len() + tag_size;
     for range in udta.into_iter().chain(meta) {
         let size =
             u32::try_from(range.len() - replace.len() + inserted).map_err(|_| invalid_movie())?;
@@ -491,7 +515,10 @@ mod tests {
             [media.as_slice(), movie(&old_tags).as_slice()].concat(),
         )
         .unwrap();
-        replace_trailing_moov(staged.path(), &new_tags).unwrap();
+        replace_trailing_moov(staged.path(), new_tags.len(), |file| {
+            file.write_all(&new_tags)
+        })
+        .unwrap();
         assert_eq!(
             std::fs::read(staged.path()).unwrap(),
             [media.as_slice(), movie(&new_tags).as_slice()].concat()
@@ -508,7 +535,8 @@ mod tests {
         );
         let content = atom(b"moov", &atom(b"udta", &meta));
         std::fs::write(staged.path(), &content).unwrap();
-        let error = replace_trailing_moov(staged.path(), &tags).unwrap_err();
+        let error = replace_trailing_moov(staged.path(), tags.len(), |file| file.write_all(&tags))
+            .unwrap_err();
         assert_eq!(error.kind(), io::ErrorKind::InvalidData);
         assert_eq!(std::fs::read(staged.path()).unwrap(), content);
     }
