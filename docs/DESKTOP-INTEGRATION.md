@@ -15,12 +15,14 @@ npm ci
 python scripts/desktop_build.py
 $env:CARGO_TARGET_DIR = Join-Path (Get-Location) .work/target-desktop
 cargo rustc --locked --manifest-path src-tauri/Cargo.toml --release --target x86_64-pc-windows-msvc --bin itunes-maintenance -- -C target-feature=+crt-static
-python scripts/package_desktop.py VERSION MEDIA_BIN --makensis MAKENSIS --maintenance .work/target-desktop/x86_64-pc-windows-msvc/release/itunes-maintenance.exe
+python scripts/package_desktop.py VERSION $env:FFMPEG_9_1_ESSENTIALS_BIN --makensis MAKENSIS --maintenance .work/target-desktop/x86_64-pc-windows-msvc/release/itunes-maintenance.exe
 ```
 
 `VERSION` 取构建输出的完整四段版本。构建在共享检出的 `.work/builds/` 中锁定版本分配，保存 UTC 实际编译时间、ISO 周、Git 提交、输入摘要和可执行文件 SHA-256。失败构建占用已分配编号。同一构建可复用到 Unpack 和 Install，无需重新编译或编号。达到第 999 个构建后，PATCH 进位并从 001 开始。
 
-`MEDIA_BIN` 是 [项目媒体工具清单](../tooling/media-tools.windows-x64.json) 所列归档的 `bin` 目录。暂存时核验 FFmpeg 和 ffprobe 的 SHA-256，并写入包清单及许可证。`MAKENSIS` 使用已校验的 NSIS 3.13 便携版，官方归档 SHA-256 为 `ba63dffc4410ee89193e1cb5a41989991bd77c61068da17e3156d136b7b0b3d8`。[NSIS 官方归档](https://sourceforge.net/projects/nsis/files/NSIS%203/3.13/nsis-3.13.zip/download)
+本机使用 Rustup 中的共享 Rust 1.100.1 x64 MSVC 和现有 Visual Studio Build Tools。项目原来的 MSVC 编译器副本停用。GNU 和 LLVM 试验版用于不同链接目标的早期验证，原试验记录继续可复现。离线 Desktop 构建用 --offline，可复用项目已验证的 Cargo 源缓存。编译输出和 Node 依赖继续按项目隔离。新设备准备同版本工具后，核对 cargo -V 和 rustc -vV，再运行本节命令。
+
+设置 FFMPEG_9_1_ESSENTIALS_BIN 指向 [项目媒体工具清单](../tooling/media-tools.windows-x64.json) 所列归档的 bin 目录。本机与 Frame Clipper 共用经过校验的 Essentials 版，安装包仍随包带对应可执行文件和许可证。暂存时核验 FFmpeg 和 ffprobe 的 SHA-256，并写入包清单及许可证。`MAKENSIS` 使用已校验的 NSIS 3.13 便携版，官方归档 SHA-256 为 `ba63dffc4410ee89193e1cb5a41989991bd77c61068da17e3156d136b7b0b3d8`。[NSIS 官方归档](https://sourceforge.net/projects/nsis/files/NSIS%203/3.13/nsis-3.13.zip/download)
 
 候选包落在 `.work/builds/VERSION/`。使用实际运行应用的 Windows 帐户制作暂存目录。确认候选可运行后，可在同一打包命令追加 `--retain-local`。这会更新 `releases/iTunesUploadHelper-Unpack-x64/` 下受清单管理的程序文件，保留该目录的设置、任务与用户文件。安装包按前三段保留在 `releases/`。Install 和 Unpack 都以自身根目录保存运行数据，程序入口位于 `program/`。
 

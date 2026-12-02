@@ -95,6 +95,10 @@ def build(args, work):
     profile = "debug" if args.dev else "release"
     target_dir = local_target()
     env = os.environ.copy()
+    env.setdefault("RUSTUP_AUTO_INSTALL", "0")
+    offline_cache = ROOT / ".work/direct-elevated-cargo"
+    if args.offline and (offline_cache / "registry").is_dir():
+        env.setdefault("CARGO_HOME", str(offline_cache))
     npm = shutil.which("npm.cmd")
     if npm is None:
         raise FileNotFoundError("npm.cmd")

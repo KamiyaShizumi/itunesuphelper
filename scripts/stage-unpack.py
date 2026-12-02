@@ -5,6 +5,7 @@
 import argparse
 import hashlib
 import json
+import os
 import shutil
 import struct
 from tempfile import TemporaryDirectory
@@ -33,20 +34,26 @@ def verify_x64_image(path):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("app_exe", type=Path)
-    parser.add_argument("media_bin", type=Path)
+    parser.add_argument("media_bin", type=Path, nargs="?")
     parser.add_argument("destination", type=Path)
     parser.add_argument("--build-record", type=Path)
     args = parser.parse_args()
+    media_bin = args.media_bin
+    if media_bin is None:
+        shared = os.environ.get("FFMPEG_9_1_ESSENTIALS_BIN")
+        if not shared:
+            parser.error("Set FFMPEG_9_1_ESSENTIALS_BIN or pass the pinned media bin directory.")
+        media_bin = Path(shared)
     target = args.destination.resolve()
     if not target.is_relative_to(ROOT) or target == ROOT:
         raise ValueError("The development Unpack directory must be within the project.")
     media = json.loads((ROOT / "tooling/media-tools.windows-x64.json").read_text(encoding="utf-8"))
     files = {
         "iTunesUploadHelper.exe": args.app_exe,
-        "bin/ffmpeg.exe": args.media_bin / "ffmpeg.exe",
-        "bin/ffprobe.exe": args.media_bin / "ffprobe.exe",
+        "bin/ffmpeg.exe": media_bin / "ffmpeg.exe",
+        "bin/ffprobe.exe": media_bin / "ffprobe.exe",
         "licenses/iTunesUploadHelper.txt": ROOT / "LICENSE",
-        "licenses/FFmpeg.txt": args.media_bin.parent / "LICENSE",
+        "licenses/FFmpeg.txt": media_bin.parent / "LICENSE",
         "licenses/IBM-Plex-Sans.txt": ROOT / "node_modules/@fontsource/ibm-plex-sans/LICENSE",
         "licenses/IBM-Plex-Mono.txt": ROOT / "node_modules/@fontsource/ibm-plex-mono/LICENSE",
         "licenses/Noto-Sans-SC.txt": ROOT / "node_modules/@fontsource-variable/noto-sans-sc/LICENSE",
