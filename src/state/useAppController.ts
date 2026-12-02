@@ -50,6 +50,8 @@ export function useAppController(backend: Backend, initialVersionError: Failure 
   const [ready, setReady] = useState(false);
   const [queue, setQueue] = useState<QueueEntry[]>([]);
   const [discoveryNotice, setDiscoveryNotice] = useState<DiscoveryNotice | null>(null);
+  const [discovering, setDiscovering] = useState(false);
+  const pendingDiscoveries = useRef(0);
   const [bannerError, setBannerError] = useState<string | null>(
     initialVersionError ? localizeError(initialVersionError, "zh-CN") : null,
   );
@@ -88,6 +90,10 @@ export function useAppController(backend: Backend, initialVersionError: Failure 
           if (!active) return;
           setActiveJob((prev) => mergeJobSnapshot(prev, snapshot));
         });
+        if (!active) {
+          unlisten();
+          return;
+        }
 
         const [loadedSettings, jobs] = await Promise.all([
           backend.invoke("get_settings", {}),
@@ -119,48 +125,40 @@ export function useAppController(backend: Backend, initialVersionError: Failure 
 
   // Fetch ResultDetails automatically when activeJob reaches finished or cancelled
   useEffect(() => {
-    if (!activeJob) return;
-    if (activeJob.state !== "finished" && activeJob.state !== "cancelled") return;
-    const jobId = activeJob.id;
+    if (!activeJob || (activeJob.state !== "finished" && activeJob.state !== "cancelled")) return;
     let cancelled = false;
 
-    async function fetchDetails() {
-      const missing = activeJob!.items.filter((item) => !resultDetails[item.plan_id]);
-      if (missing.length === 0) return;
-      const entries = await Promise.all(
-        missing.map(async (item) => {
-          try {
-            const detail = await backend.invoke("get_result_details", {
-              job_id: jobId,
-              plan_id: item.plan_id,
-            });
-            return [item.plan_id, detail] as const;
-          } catch {
-            return null;
-          }
-        }),
-      );
-      if (cancelled) return;
-      setResultDetails((prev) => {
-        const next = { ...prev };
-        for (const pair of entries) {
-          if (pair) {
-            next[pair[0]] = pair[1];
+    async function fetchDetails(job: JobSnapshot) {
+      const next: Record<string, ResultDetails> = {};
+      const batchSize = 4;
+      for (let index = 0; index < job.items.length; index += batchSize) {
+        const results = await Promise.allSettled(
+          job.items.slice(index, index + batchSize).map(async ({ plan_id }) => {
+            const detail = await backend.invoke("get_result_details", { job_id: job.id, plan_id });
+            return { plan_id, detail };
+          }),
+        );
+        if (cancelled) return;
+        for (const result of results) {
+          if (result.status === "fulfilled") {
+            next[result.value.plan_id] = result.value.detail;
           }
         }
-        return next;
-      });
+      }
+      if (!cancelled) setResultDetails(next);
     }
 
-    void fetchDetails();
+    void fetchDetails(activeJob);
     return () => {
       cancelled = true;
     };
-  }, [activeJob, backend, resultDetails]);
+  }, [activeJob, backend]);
 
   const discoverPaths = useCallback(
     async (paths: string[]) => {
       if (paths.length === 0) return;
+      pendingDiscoveries.current += 1;
+      setDiscovering(true);
       try {
         const res = await backend.invoke("discover_inputs", { paths });
         setQueue((prev) => {
@@ -190,6 +188,9 @@ export function useAppController(backend: Backend, initialVersionError: Failure 
         }
       } catch (error) {
         setBannerError(localizeError(error as Failure, settingsRef.current.language));
+      } finally {
+        pendingDiscoveries.current -= 1;
+        if (pendingDiscoveries.current === 0) setDiscovering(false);
       }
     },
     [backend],
@@ -314,7 +315,7 @@ export function useAppController(backend: Backend, initialVersionError: Failure 
   );
 
   const requestExport = useCallback(async () => {
-    if (queueRef.current.length === 0) return;
+    if (queueRef.current.length === 0 || pendingDiscoveries.current !== 0) return;
     const dir = settingsRef.current.output_directory;
     if (!dir) {
       setBrowserState({ open: true, purpose: "output", pendingExport: true });
@@ -415,6 +416,7 @@ export function useAppController(backend: Backend, initialVersionError: Failure 
     lang,
     queue,
     discoveryNotice,
+    discovering,
     dismissDiscoveryNotice: () => setDiscoveryNotice(null),
     bannerError,
     dismissBannerError: () => setBannerError(null),

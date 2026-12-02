@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { getDictionary, localizeError } from "@/i18n/index.ts";
 import { useAppController } from "@/state/useAppController.ts";
 import type { Backend, Failure } from "@ipc/types.ts";
-import iconPng from "../art/icon/final/icon.png";
+import iconPng from "../art/icon/final/ui-256.png";
 import { AboutModal } from "./components/AboutModal.tsx";
 import { ActionDock } from "./components/ActionDock.tsx";
 import { AppPathBrowser } from "./components/AppPathBrowser.tsx";
@@ -24,6 +24,7 @@ export interface AppProps {
 export function App({ backend, versionError = null }: AppProps) {
   const ctrl = useAppController(backend, versionError);
   const dict = getDictionary(ctrl.lang);
+  const [nativeDragActive, setNativeDragActive] = useState(false);
 
   const isJobRunning =
     ctrl.activeJob !== null &&
@@ -39,17 +40,23 @@ export function App({ backend, versionError = null }: AppProps) {
     && !ctrl.browserState.open && !ctrl.settingsOpen && !ctrl.aboutOpen;
   const { discoverPaths, setBannerError, lang } = ctrl;
   useEffect(() => {
+    setNativeDragActive(false);
     if (!canImport || !backend.subscribeInputDrop) return;
     let active = true;
-    const subscription = backend.subscribeInputDrop((paths) => {
+    const dropSubscription = backend.subscribeInputDrop((paths) => {
       if (active) void discoverPaths(paths);
     });
-    void subscription.catch((error: Failure) => {
+    const dragSubscription = backend.subscribeInputDrag?.((isDragging) => {
+      if (active) setNativeDragActive(isDragging);
+    });
+    void dropSubscription.catch((error: Failure) => {
       if (active) setBannerError(localizeError(error, lang));
     });
+    void dragSubscription?.catch(() => {});
     return () => {
       active = false;
-      void subscription.then((dispose) => dispose(), () => {});
+      void dropSubscription.then((dispose) => dispose(), () => {});
+      void dragSubscription?.then((dispose) => dispose(), () => {});
     };
   }, [backend, canImport, discoverPaths, setBannerError, lang]);
 
@@ -106,6 +113,9 @@ export function App({ backend, versionError = null }: AppProps) {
             backendMode={backend.mode}
             queue={ctrl.queue}
             discoveryNotice={ctrl.discoveryNotice}
+            canImport={canImport}
+            discovering={ctrl.discovering}
+            nativeDragActive={canImport && nativeDragActive}
             lang={ctrl.lang}
             onDismissNotice={ctrl.dismissDiscoveryNotice}
             onOpenInputBrowser={ctrl.openInputBrowser}
@@ -123,6 +133,7 @@ export function App({ backend, versionError = null }: AppProps) {
           queue={ctrl.queue}
           outputDirectory={ctrl.settings.output_directory}
           planning={ctrl.planning}
+          discovering={ctrl.discovering}
           lang={ctrl.lang}
           onBatchPreset={ctrl.setBatchPreset}
           onChangeOutputDir={() => ctrl.openOutputBrowser(false)}

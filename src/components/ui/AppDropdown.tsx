@@ -31,9 +31,11 @@ export function AppDropdown<T extends string>({
 }: AppDropdownProps<T>) {
   const [open, setOpen] = useState(false);
   const [openUp, setOpenUp] = useState(false);
+  const [menuHeight, setMenuHeight] = useState<number>();
   const [activeIndex, setActiveIndex] = useState(() => Math.max(0, options.findIndex((o) => o.value === value)));
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLUListElement>(null);
   const listId = useId();
 
   useEffect(() => {
@@ -48,14 +50,32 @@ export function AppDropdown<T extends string>({
   }, [open]);
 
   useLayoutEffect(() => {
-    if (!open || !triggerRef.current) return;
-    const rect = triggerRef.current.getBoundingClientRect();
-    const spaceBelow = window.innerHeight - rect.bottom;
-    const spaceAbove = rect.top;
-    setOpenUp(spaceBelow < 210 && spaceAbove > spaceBelow);
+    const trigger = triggerRef.current;
+    const menu = menuRef.current;
+    if (!open || !trigger || !menu) return;
+    const main = trigger.closest(".app-main");
+
+    const placeMenu = () => {
+      const rect = trigger.getBoundingClientRect();
+      const bounds = main?.getBoundingClientRect();
+      const spaceBelow = Math.max(0, (bounds?.bottom ?? window.innerHeight) - rect.bottom - 8);
+      const spaceAbove = Math.max(0, rect.top - (bounds?.top ?? 0) - 8);
+      const upward = spaceBelow < Math.min(240, menu.scrollHeight + 2) && spaceAbove > spaceBelow;
+      setOpenUp(upward);
+      setMenuHeight(Math.min(240, upward ? spaceAbove : spaceBelow));
+    };
+
+    placeMenu();
+    window.addEventListener("resize", placeMenu);
+    main?.addEventListener("scroll", placeMenu, { passive: true });
+    return () => {
+      window.removeEventListener("resize", placeMenu);
+      main?.removeEventListener("scroll", placeMenu);
+    };
   }, [open]);
 
   const currentOption = options.find((o) => o.value === value);
+  const label = displayLabel ?? currentOption?.label ?? value;
 
   const selectIndex = (index: number) => {
     const option = options[index];
@@ -128,16 +148,18 @@ export function AppDropdown<T extends string>({
               {badge}
             </span>
           ) : null}
-          <span className="app-dropdown__value">{displayLabel ?? currentOption?.label ?? value}</span>
+          <span className="app-dropdown__value" title={label}>{label}</span>
         </span>
         <ChevronDownIcon size={13} />
       </button>
       {open ? (
         <ul
+          ref={menuRef}
           id={listId}
           role="listbox"
           aria-label={ariaLabel}
           className={openUp ? "app-dropdown__menu app-dropdown__menu--up" : "app-dropdown__menu"}
+          style={{ maxHeight: menuHeight }}
         >
           {options.map((option, index) => {
             const selected = option.value === value;

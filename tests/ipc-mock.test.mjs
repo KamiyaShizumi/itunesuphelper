@@ -5,7 +5,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { connectDesktopBackend } from "../ipc/v1/desktop.ts";
 import { createMockBackend, MOCK_PATHS } from "../ipc/v1/mock.ts";
-import { INPUT_DROP_EVENT, IPC_VERSION, JOB_EVENT } from "../ipc/v1/types.ts";
+import { INPUT_DRAG_EVENT, INPUT_DROP_EVENT, IPC_VERSION, JOB_EVENT } from "../ipc/v1/types.ts";
 
 const createBackend = () => createMockBackend({ stageDelayMs: 2 });
 
@@ -250,6 +250,28 @@ test("desktop file drops forward the native path list", async () => {
   receive({ payload: { paths: ["C:\\样本.wav", "C:\\Audio"] } });
   unlisten();
   assert.deepEqual(observed, [["C:\\样本.wav", "C:\\Audio"]]);
+  assert.equal(disposed, true);
+});
+
+test("native drag feedback only accepts boolean activity", async () => {
+  let receive;
+  let disposed = false;
+  const backend = await connectDesktopBackend({
+    invoke: async () => ({ ipc_version: IPC_VERSION, mode: "desktop" }),
+    async listen(event, handler) {
+      assert.equal(event, INPUT_DRAG_EVENT);
+      receive = handler;
+      return () => { disposed = true; };
+    },
+  });
+  const states = [];
+  const unlisten = await backend.subscribeInputDrag((active) => states.push(active));
+  receive({ payload: null });
+  receive({ payload: { active: "true" } });
+  receive({ payload: { active: true } });
+  receive({ payload: { active: false } });
+  unlisten();
+  assert.deepEqual(states, [true, false]);
   assert.equal(disposed, true);
 });
 

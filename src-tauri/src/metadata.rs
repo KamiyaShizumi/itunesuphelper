@@ -4,6 +4,7 @@ use std::{
     borrow::Cow,
     fs::{File, OpenOptions},
     io::{self, Read, Seek, SeekFrom, Write},
+    ops::Range,
     path::Path,
 };
 
@@ -173,14 +174,10 @@ impl Tags {
             }
         };
         for atom in &self.expected {
-            let actual_values = actual
-                .get(atom.ident())
-                .into_iter()
-                .flat_map(Atom::data)
-                .collect::<Vec<_>>();
+            let mut actual_values = actual.get(atom.ident()).into_iter().flat_map(Atom::data);
             for (index, expected) in atom.data().enumerate() {
                 if actual_values
-                    .get(index)
+                    .next()
                     .is_some_and(|value| is_same_value(expected, value))
                 {
                     match expected {
@@ -362,57 +359,78 @@ fn replace_trailing_moov(path: &Path, ilst: &[u8]) -> io::Result<()> {
             }
             let mut movie = vec![0; (size - header_size) as usize];
             file.read_exact(&mut movie)?;
-            let nested = replace_box(&movie, b"udta", |udta| {
-                replace_box(udta.unwrap_or_default(), b"meta", |meta| {
-                    let mut prefix = vec![0; 4];
-                    let body = if let Some(meta) = meta {
-                        let (flags, body) = meta.split_at_checked(4).ok_or_else(invalid_movie)?;
-                        prefix.copy_from_slice(flags);
-                        body.to_vec()
-                    } else {
-                        pack_box(b"hdlr", b"\0\0\0\0\0\0\0\0mdirappl\0\0\0\0\0\0\0\0\0")?
-                    };
-                    prefix.extend(replace_box(&body, b"ilst", |_| {
-                        let (_, content) = split_box(ilst)?;
-                        if &ilst[4..8] != b"ilst" || content.len() + 8 != ilst.len() {
-                            return Err(invalid_movie());
-                        }
-                        Ok(content.to_vec())
-                    })?);
-                    Ok(prefix)
-                })
-            })?;
-            let movie = pack_box(b"moov", &nested)?;
+            let (replace, prefix) = prepare_tag_edit(&mut movie, ilst)?;
+            let body_size = movie.len() - replace.len() + prefix.len() + ilst.len();
             file.seek(SeekFrom::Start(offset))?;
-            file.write_all(&movie)?;
-            return file.set_len(offset + movie.len() as u64);
+            write_box_header(&mut file, b"moov", body_size)?;
+            file.write_all(&movie[..replace.start])?;
+            file.write_all(&prefix)?;
+            file.write_all(ilst)?;
+            file.write_all(&movie[replace.end..])?;
+            return file.set_len(offset + 8 + body_size as u64);
         }
         offset += size;
     }
     Err(invalid_movie())
 }
 
-fn replace_box(
-    mut boxes: &[u8],
-    name: &[u8; 4],
-    content: impl FnOnce(Option<&[u8]>) -> io::Result<Vec<u8>>,
-) -> io::Result<Vec<u8>> {
-    let mut updated = Vec::new();
-    let mut content = Some(content);
+// Find one child and validate all its siblings before editing the staged file.
+fn find_box(movie: &[u8], range: Range<usize>, name: &[u8; 4]) -> io::Result<Option<Range<usize>>> {
+    let mut boxes = movie.get(range.clone()).ok_or_else(invalid_movie)?;
+    let mut start = range.start;
+    let mut found = None;
     while !boxes.is_empty() {
-        let (size, body) = split_box(boxes)?;
-        if &boxes[4..8] == name {
-            let bytes = content.take().ok_or_else(invalid_movie)?(Some(body))?;
-            updated.extend(pack_box(name, &bytes)?);
-        } else {
-            updated.extend_from_slice(&boxes[..size]);
+        let (size, _) = split_box(boxes)?;
+        if &boxes[4..8] == name && found.replace(start..start + size).is_some() {
+            return Err(invalid_movie());
         }
+        start += size;
         boxes = &boxes[size..];
     }
-    if let Some(content) = content {
-        updated.extend(pack_box(name, &content(None)?)?);
+    Ok(found)
+}
+
+fn prepare_tag_edit(movie: &mut [u8], ilst: &[u8]) -> io::Result<(Range<usize>, Vec<u8>)> {
+    let (size, _) = split_box(ilst)?;
+    if &ilst[4..8] != b"ilst" || size != ilst.len() {
+        return Err(invalid_movie());
     }
-    Ok(updated)
+
+    let udta = find_box(movie, 0..movie.len(), b"udta")?;
+    let meta = match &udta {
+        Some(range) => find_box(movie, range.start + 8..range.end, b"meta")?,
+        None => None,
+    };
+    let replace = match &meta {
+        Some(range) => {
+            find_box(movie, range.start + 12..range.end, b"ilst")?.unwrap_or(range.end..range.end)
+        }
+        None => {
+            let end = udta.as_ref().map_or(movie.len(), |range| range.end);
+            end..end
+        }
+    };
+
+    let mut prefix = Vec::new();
+    if meta.is_none() {
+        const HANDLER: &[u8] = b"\0\0\0\0\0\0\0\0mdirappl\0\0\0\0\0\0\0\0\0";
+        let meta_body_size = 4 + 8 + HANDLER.len() + ilst.len();
+        if udta.is_none() {
+            write_box_header(&mut prefix, b"udta", 8 + meta_body_size)?;
+        }
+        write_box_header(&mut prefix, b"meta", meta_body_size)?;
+        prefix.extend_from_slice(&[0; 4]);
+        write_box_header(&mut prefix, b"hdlr", HANDLER.len())?;
+        prefix.extend_from_slice(HANDLER);
+    }
+
+    let inserted = prefix.len() + ilst.len();
+    for range in udta.into_iter().chain(meta) {
+        let size =
+            u32::try_from(range.len() - replace.len() + inserted).map_err(|_| invalid_movie())?;
+        movie[range.start..range.start + 4].copy_from_slice(&size.to_be_bytes());
+    }
+    Ok((replace, prefix))
 }
 
 fn split_box(bytes: &[u8]) -> io::Result<(usize, &[u8])> {
@@ -429,13 +447,12 @@ fn split_box(bytes: &[u8]) -> io::Result<(usize, &[u8])> {
     Ok((size, &bytes[8..size]))
 }
 
-fn pack_box(name: &[u8; 4], content: &[u8]) -> io::Result<Vec<u8>> {
-    let size = u32::try_from(content.len() + 8).map_err(|_| invalid_movie())?;
-    let mut output = Vec::with_capacity(size as usize);
-    output.extend_from_slice(&size.to_be_bytes());
-    output.extend_from_slice(name);
-    output.extend_from_slice(content);
-    Ok(output)
+fn write_box_header(output: &mut impl Write, name: &[u8; 4], body_size: usize) -> io::Result<()> {
+    let size = u32::try_from(body_size + 8).map_err(|_| invalid_movie())?;
+    let mut header = [0; 8];
+    header[..4].copy_from_slice(&size.to_be_bytes());
+    header[4..].copy_from_slice(name);
+    output.write_all(&header)
 }
 
 fn invalid_movie() -> io::Error {
@@ -443,4 +460,56 @@ fn invalid_movie() -> io::Error {
         io::ErrorKind::InvalidData,
         "Unexpected staged M4A metadata layout.",
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn atom(name: &[u8; 4], body: &[u8]) -> Vec<u8> {
+        let mut output = Vec::new();
+        write_box_header(&mut output, name, body.len()).unwrap();
+        output.extend_from_slice(body);
+        output
+    }
+
+    #[test]
+    fn replacing_tags_preserves_surrounding_atoms() {
+        let staged = tempfile::NamedTempFile::new().unwrap();
+        let media = atom(b"mdat", b"sample data");
+        let tracks = atom(b"trak", b"audio index");
+        let custom = atom(b"uuid", b"custom metadata");
+        let new_tags = atom(b"ilst", b"new tags of a different length");
+        let old_tags = atom(b"ilst", b"old tags");
+        let movie = |tags: &[u8]| {
+            let meta = atom(b"meta", &[&[0; 4], tags, custom.as_slice()].concat());
+            let user_data = atom(b"udta", &meta);
+            atom(b"moov", &[tracks.as_slice(), user_data.as_slice()].concat())
+        };
+        std::fs::write(
+            staged.path(),
+            [media.as_slice(), movie(&old_tags).as_slice()].concat(),
+        )
+        .unwrap();
+        replace_trailing_moov(staged.path(), &new_tags).unwrap();
+        assert_eq!(
+            std::fs::read(staged.path()).unwrap(),
+            [media.as_slice(), movie(&new_tags).as_slice()].concat()
+        );
+    }
+
+    #[test]
+    fn duplicate_tag_atoms_are_rejected_before_any_write() {
+        let staged = tempfile::NamedTempFile::new().unwrap();
+        let tags = atom(b"ilst", b"existing tags");
+        let meta = atom(
+            b"meta",
+            &[&[0; 4], tags.as_slice(), tags.as_slice()].concat(),
+        );
+        let content = atom(b"moov", &atom(b"udta", &meta));
+        std::fs::write(staged.path(), &content).unwrap();
+        let error = replace_trailing_moov(staged.path(), &tags).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::InvalidData);
+        assert_eq!(std::fs::read(staged.path()).unwrap(), content);
+    }
 }

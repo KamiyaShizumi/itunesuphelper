@@ -3,7 +3,7 @@
 use std::{
     io::{self, Read},
     path::{Path, PathBuf},
-    process::{Command, Stdio},
+    process::{ChildStdout, Command, Stdio},
     sync::{
         Arc,
         atomic::{AtomicBool, Ordering},
@@ -144,7 +144,7 @@ impl MediaTools {
             scratch,
             cancel,
             Some(PROBE_TIMEOUT),
-            |pipe| capped(pipe, MAX_STDOUT),
+            Some(|pipe| capped(pipe, MAX_STDOUT)),
             audit,
         )?;
         if output.truncated {
@@ -169,7 +169,7 @@ impl MediaTools {
             scratch,
             cancel,
             None,
-            |mut pipe| io::copy(&mut pipe, &mut io::sink()),
+            None::<fn(ChildStdout) -> io::Result<()>>,
             audit,
         )?;
         Ok(())
@@ -188,7 +188,7 @@ impl MediaTools {
             scratch,
             cancel,
             None,
-            |mut pipe| {
+            Some(|mut pipe: ChildStdout| {
                 let mut count = 0u64;
                 let mut digest = Sha256::new();
                 let mut buffer = vec![0; 64 * 1024];
@@ -200,19 +200,37 @@ impl MediaTools {
                     count += bytes as u64;
                     digest.update(&buffer[..bytes]);
                 }
-            },
+            }),
             audit,
         )
     }
 
-    fn run<T: Send>(
+    pub(crate) fn count_pcm_bytes(
+        &self,
+        argv: &[String],
+        scratch: &Path,
+        cancel: &Cancellation,
+        audit: &mut Vec<CommandRecord>,
+    ) -> Result<u64> {
+        self.run(
+            Tool::Encode,
+            argv,
+            scratch,
+            cancel,
+            None,
+            Some(|mut pipe| io::copy(&mut pipe, &mut io::sink())),
+            audit,
+        )
+    }
+
+    fn run<T: Default + Send>(
         &self,
         tool: Tool,
         argv: &[String],
         scratch: &Path,
         cancel: &Cancellation,
         timeout: Option<Duration>,
-        read_output: impl FnOnce(std::process::ChildStdout) -> io::Result<T> + Send,
+        read_output: Option<impl FnOnce(ChildStdout) -> io::Result<T> + Send>,
         audit: &mut Vec<CommandRecord>,
     ) -> Result<T> {
         cancel.check()?;
@@ -228,7 +246,11 @@ impl MediaTools {
             .env("TMP", scratch)
             .env("TMPDIR", scratch)
             .stdin(Stdio::null())
-            .stdout(Stdio::piped())
+            .stdout(if read_output.is_some() {
+                Stdio::piped()
+            } else {
+                Stdio::null()
+            })
             .stderr(Stdio::piped());
         #[cfg(windows)]
         {
@@ -238,11 +260,13 @@ impl MediaTools {
         let mut child = command
             .spawn()
             .map_err(|err| io_error("media_spawn", exe, err))?;
-        let stdout = child.stdout.take().expect("child stdout was configured");
+        let stdout = child.stdout.take();
         let stderr = child.stderr.take().expect("child stderr was configured");
         let begin = Instant::now();
         let (status, stopped, output, diagnostic) = thread::scope(|scope| {
-            let read = scope.spawn(move || read_output(stdout));
+            let read = read_output
+                .zip(stdout)
+                .map(|(read_output, stdout)| scope.spawn(move || read_output(stdout)));
             let log = scope.spawn(move || capped(stderr, MAX_STDERR));
             let mut stopped = None;
             let status = loop {
@@ -269,7 +293,10 @@ impl MediaTools {
             (
                 status,
                 stopped,
-                read.join().expect("stdout reader"),
+                read.map_or_else(
+                    || Ok(T::default()),
+                    |read| read.join().expect("stdout reader"),
+                ),
                 log.join().expect("stderr reader"),
             )
         });
@@ -300,6 +327,7 @@ impl MediaTools {
     }
 }
 
+#[derive(Default)]
 struct CappedOutput {
     bytes: Vec<u8>,
     truncated: bool,

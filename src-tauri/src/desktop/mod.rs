@@ -8,8 +8,8 @@ mod tests;
 
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
-    path::Path,
-    sync::{Arc, Mutex, MutexGuard},
+    path::{Path, PathBuf},
+    sync::{Arc, Mutex, MutexGuard, OnceLock},
 };
 
 use serde::{Serialize, de::DeserializeOwned};
@@ -71,7 +71,8 @@ pub struct DesktopBackend(Arc<Shared>);
 
 struct Shared {
     directories: Directories,
-    media: Result<Arc<AudioService>>,
+    media_bin: PathBuf,
+    media: OnceLock<Result<Arc<AudioService>>>,
     build: BuildInfo,
     state: Mutex<State>,
     emit: Box<dyn Fn(Value) + Send + Sync>,
@@ -107,12 +108,10 @@ impl DesktopBackend {
         let settings =
             read_json(&directories.data.join("settings.json"), SETTINGS_LIMIT)?.unwrap_or_default();
         let (jobs, next_job_number) = jobs::recover(&directories.jobs)?;
-        let media = AudioService::from_bundled_pin(&directories.root, media_bin, MEDIA_PIN)
-            .map(Arc::new)
-            .map_err(|error| Failure::new("media_pin", error.message));
         Ok(Self(Arc::new(Shared {
             directories,
-            media,
+            media_bin: media_bin.to_owned(),
+            media: OnceLock::new(),
             build,
             state: Mutex::new(State {
                 settings,
@@ -135,8 +134,8 @@ impl DesktopBackend {
         &self.0.directories.temp
     }
 
-    pub fn media_startup_error(&self) -> Option<&Failure> {
-        self.0.media.as_ref().err()
+    pub fn check_media(&self) -> Result<()> {
+        self.media().map(|_| ())
     }
 
     pub fn active(&self) -> bool {
@@ -242,7 +241,19 @@ impl DesktopBackend {
     }
 
     fn media(&self) -> Result<&Arc<AudioService>> {
-        self.0.media.as_ref().map_err(Clone::clone)
+        self.0
+            .media
+            .get_or_init(|| {
+                AudioService::from_bundled_pin(
+                    &self.0.directories.root,
+                    &self.0.media_bin,
+                    MEDIA_PIN,
+                )
+                .map(Arc::new)
+                .map_err(|error| Failure::new("media_pin", error.message))
+            })
+            .as_ref()
+            .map_err(Clone::clone)
     }
 
     fn get_settings(&self) -> Result<Value> {

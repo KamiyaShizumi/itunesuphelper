@@ -155,9 +155,11 @@ def main():
         verify_report(low)
         assert low["output_audio"]["codec"] == "aac" and low["output_audio"]["profile"] == "LC", low
         assert low["attempts"][0]["target_bitrate"] == 320_000 and low["lossless"] == "not_applicable", low
+        assert any("pcm_f64le" in step["argv"] for step in low["commands"]), low
         high = export("aac_high", wav16)
         aac = verify_report(high)
         assert high["attempts"][0]["target_bitrate"] == 96_000 and high["actual_bytes"] < 200_000_000, high
+        assert sum("pcm_s16le" in step["argv"] for step in high["commands"]) == 2, high
         direct = export("aac_low", aac)
         verify_report(direct)
         assert direct["attempts"][0]["strategy"] == "copy_audio_stream", direct

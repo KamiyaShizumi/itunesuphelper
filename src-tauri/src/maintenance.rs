@@ -161,6 +161,9 @@ fn deploy(destination: &Path, source: &Path, layout: Layout) -> Result<()> {
         }
         fs::copy(source.join(relative), &target)
             .map_err(|error| io_error("install_write", &target, error))?;
+        if matches!(relative, "bin/ffmpeg.exe" | "bin/ffprobe.exe") {
+            compress_media_file(&target);
+        }
     }
     let manifest = next.join(MANIFEST);
     let manifest_bytes = serde_json::to_vec_pretty(&new)
@@ -337,6 +340,34 @@ fn require_space(root: &Path, source: &Path, layout: Layout) -> Result<()> {
         ));
     }
     Ok(())
+}
+
+fn compress_media_file(path: &Path) {
+    use std::os::windows::io::AsRawHandle;
+    use windows_sys::Win32::{
+        Storage::FileSystem::COMPRESSION_FORMAT_DEFAULT,
+        System::{IO::DeviceIoControl, Ioctl::FSCTL_SET_COMPRESSION},
+    };
+
+    let Ok(file) = OpenOptions::new().read(true).write(true).open(path) else {
+        return;
+    };
+    let format = COMPRESSION_FORMAT_DEFAULT;
+    let mut returned = 0;
+    // This only changes allocation for our new staging file. Its bytes are verified after copying.
+    // Volumes without per-file compression keep the same uncompressed executable.
+    unsafe {
+        DeviceIoControl(
+            file.as_raw_handle(),
+            FSCTL_SET_COMPRESSION,
+            std::ptr::from_ref(&format).cast(),
+            size_of::<u16>() as u32,
+            std::ptr::null_mut(),
+            0,
+            &mut returned,
+            std::ptr::null_mut(),
+        );
+    }
 }
 
 fn build_parts(version: &str) -> Result<[u16; 4]> {

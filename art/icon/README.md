@@ -4,6 +4,7 @@
 
 - [透明 PNG 母版](final/icon.png) 为 1254 × 1254，与 [B03 原图](candidates/B03.png) 字节一致。
 - [Windows ICO](final/icon.ico) 含 16、24、32、48、64、128、256 px 共七层。通过 Windows 原生加载检查实际尺寸与 32 位色深。
+- [界面 PNG](final/ui-256.png) 直接取定稿 ICO 的 256 px 图层，用于应用内徽标与网页预览。打包脚本核对该图层的字节一致性。
 - [定稿清单与 SHA-256](final/manifest.json) 记录获选来源及规格。使用 `python scripts/package-icon.py` 核对；缺少产物时追加 `--write` 从原图打包。
 
 程序窗口、任务栏、快捷方式及安装器的图标引用待桌面构建验收。

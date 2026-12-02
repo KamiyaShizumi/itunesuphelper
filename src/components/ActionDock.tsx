@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { useMemo } from "react";
 import { getDictionary, interpolate, type Language } from "@/i18n/index.ts";
 import { effectivePreset, type QueueEntry } from "@/state/useAppController.ts";
 import type { Preset } from "@ipc/types.ts";
@@ -11,6 +12,7 @@ export interface ActionDockProps {
   queue: QueueEntry[];
   outputDirectory: string | null;
   planning: boolean;
+  discovering: boolean;
   lang: Language;
   onBatchPreset: (preset: Preset) => void;
   onChangeOutputDir: () => void;
@@ -24,13 +26,14 @@ export function ActionDock({
   queue,
   outputDirectory,
   planning,
+  discovering,
   lang,
   onBatchPreset,
   onChangeOutputDir,
   onExport,
 }: ActionDockProps) {
   const dict = getDictionary(lang);
-  const effectiveSet = new Set(queue.map(effectivePreset));
+  const effectiveSet = useMemo(() => new Set(queue.map(effectivePreset)), [queue]);
   const hasLossless = effectiveSet.has("lossless");
   const hasLow = effectiveSet.has("aac_low");
   const hasHigh = effectiveSet.has("aac_high");
@@ -90,7 +93,7 @@ export function ActionDock({
 
         <AppButton
           variant="primary"
-          disabled={queue.length === 0 || planning}
+          disabled={queue.length === 0 || planning || discovering}
           onClick={onExport}
         >
           {planning

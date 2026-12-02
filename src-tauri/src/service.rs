@@ -383,9 +383,11 @@ impl AudioService {
             ));
         }
         let tags = Tags::collect(&source.path, &probe)?;
+        let exact_samples = plan.preset == Preset::Lossless || source.kind == SourceKind::Lossy;
         let input = media::decode(
             &source.path,
             &source.audio,
+            exact_samples,
             &self.tools,
             scratch,
             cancel,
@@ -457,10 +459,11 @@ impl AudioService {
             }
             notify(Stage::Verifying, number);
             let output =
-                media::probe(&staged, &self.tools, scratch, cancel, &mut report.commands)?.audio;
+                media::probe_audio(&staged, &self.tools, scratch, cancel, &mut report.commands)?;
             let decoded = media::decode(
                 &staged,
                 &output,
+                exact_samples,
                 &self.tools,
                 scratch,
                 cancel,
@@ -790,7 +793,7 @@ fn verify_audio(
             .zip(output.effective_bits)
             .is_some_and(|(before, after)| after < before);
         let dsd = original.codec.starts_with("dsd_");
-        if input.digest != decoded.digest || depth_changed || dsd {
+        if input.digest.is_none() || input.digest != decoded.digest || depth_changed || dsd {
             warnings.push(
                 "Decoded audio or effective precision changed during ALAC conversion.".into(),
             );

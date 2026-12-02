@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { getDictionary, type Language } from "@/i18n/index.ts";
 import type { About, Backend } from "@ipc/types.ts";
 import gplLicenseText from "../../LICENSE?raw";
-import iconPng from "../../art/icon/final/icon.png";
+import iconPng from "../../art/icon/final/ui-256.png";
 import { AppButton } from "./ui/AppButton.tsx";
 import { AppDialog } from "./ui/AppDialog.tsx";
 

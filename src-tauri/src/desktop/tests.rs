@@ -149,7 +149,9 @@ fn desktop_exports_verified_audio_and_resumes_the_same_staged_file_after_final_a
         send.send(event).unwrap()
     })
     .unwrap();
-    let media = Arc::get_mut(Arc::get_mut(&mut app.0).unwrap().media.as_mut().unwrap()).unwrap();
+    app.check_media().unwrap();
+    let shared = Arc::get_mut(&mut app.0).unwrap();
+    let media = Arc::get_mut(shared.media.get_mut().unwrap().as_mut().unwrap()).unwrap();
     media.output_test_limit = Some(1);
 
     let discovery = call(&app, "discover_inputs", json!({ "paths": [source] }));

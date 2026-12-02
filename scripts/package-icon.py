@@ -27,6 +27,7 @@ def verify_ico(data):
     if (reserved, kind, count) != (0, 1, len(SIZES)):
         raise ValueError("Invalid Windows ICO directory")
     sizes = set()
+    preview = None
     end = 6 + count * 16
     ranges = []
     for index in range(count):
@@ -37,12 +38,15 @@ def verify_ico(data):
         if offset < end or length == 0 or offset + length > len(data):
             raise ValueError("ICO layer extends outside the payload")
         ranges.append((offset, offset + length))
-        with Image.open(BytesIO(data[offset:offset + length])) as layer:
+        payload = data[offset:offset + length]
+        with Image.open(BytesIO(payload)) as layer:
             if layer.format != "PNG" or layer.size != (width, height) or layer.mode != "RGBA":
                 raise ValueError("Unexpected layer encoding or dimensions")
             alpha_min, alpha_max = layer.getchannel("A").getextrema()
             if alpha_min != 0 or alpha_max != 255:
                 raise ValueError(f"Missing transparent or opaque pixels in {width}px layer")
+        if width == 256:
+            preview = payload
         sizes.add(width)
     for start, stop in sorted(ranges):
         if start != end:
@@ -50,6 +54,7 @@ def verify_ico(data):
         end = stop
     if sizes != set(SIZES) or end != len(data):
         raise ValueError(f"Unexpected ICO size set: {sorted(sizes)}")
+    return preview
 
 
 def main():
@@ -81,7 +86,7 @@ def main():
             ico = output.getvalue()
         else:
             ico = ico_path.read_bytes()
-    verify_ico(ico)
+    preview = verify_ico(ico)
 
     manifest = {
         "candidate": APPROVED,
@@ -95,6 +100,7 @@ def main():
         final.mkdir(parents=True, exist_ok=True)
         for path, data in [
             (final / "icon.png", master),
+            (final / "ui-256.png", preview),
             (ico_path, ico),
             (manifest_path, (json.dumps(manifest, indent=2) + "\n").encode("utf-8")),
         ]:
@@ -103,6 +109,8 @@ def main():
                     output.write(data)
     if (final / "icon.png").read_bytes() != master:
         raise ValueError("The final PNG is not byte-identical to the approved candidate")
+    if (final / "ui-256.png").read_bytes() != preview:
+        raise ValueError("The UI image differs from the approved 256px ICO layer")
     if json.loads(manifest_path.read_text(encoding="utf-8")) != manifest:
         raise ValueError("The approved icon manifest does not match")
     print(f"{APPROVED} verified: byte-identical PNG, ICO sizes {', '.join(map(str, SIZES))}")

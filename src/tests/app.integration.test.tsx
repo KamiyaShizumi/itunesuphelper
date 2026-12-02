@@ -20,6 +20,39 @@ async function selectMockOutputOnExport(user: ReturnType<typeof userEvent.setup>
 }
 
 describe("iTunes Upload Helper M3 Frontend Integration", () => {
+  it("keeps the queue responsive and waits for discovery before exporting", async () => {
+    const backend = createMockBackend();
+    const invoke = backend.invoke.bind(backend);
+    let waitForDiscovery: Promise<void> | undefined;
+    backend.invoke = async (command, request) => {
+      if (command === "discover_inputs") await waitForDiscovery;
+      return invoke(command, request);
+    };
+    const user = userEvent.setup();
+    render(<App backend={backend} />);
+
+    await user.click(await screen.findByRole("button", { name: "Concert 单曲" }));
+    await screen.findByText("Concert.flac");
+    const add = screen.getByRole("button", { name: "添加文件或文件夹" });
+    const exportButton = screen.getByRole("button", { name: "导出 1 个文件" });
+    expect(exportButton).toBeEnabled();
+
+    let finishDiscovery = () => {};
+    waitForDiscovery = new Promise<void>((resolve) => { finishDiscovery = resolve; });
+    await user.click(add);
+    const browser = await screen.findByRole("dialog", { name: "选择音频文件或文件夹" });
+    await user.click(within(browser).getByRole("button", { name: /Mock Audio/i }));
+    await user.click(within(browser).getByRole("button", { name: /Mixed/i }));
+    await user.click(within(browser).getByRole("button", { name: "导入当前文件夹" }));
+    expect(screen.getByText("正在识别音频…")).toHaveAttribute("role", "status");
+    expect(exportButton).toBeDisabled();
+    expect(add).toBeEnabled();
+
+    finishDiscovery();
+    expect(await screen.findByRole("button", { name: "导出 4 个文件" })).toBeEnabled();
+    expect(screen.queryByText("正在识别音频…")).toBeNull();
+  });
+
   it("never renders native <select> or <input type='file'> controls, supports breadcrumbs + auto preset toggling", async () => {
     const { user, container } = renderApp();
 

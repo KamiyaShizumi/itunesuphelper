@@ -71,9 +71,6 @@ fn run() -> Result<(), Box<dyn Error>> {
                     let _ = handle.emit_to("main", "job-event", event);
                 },
             )?;
-            if let Some(error) = backend.media_startup_error() {
-                eprintln!("{error}");
-            }
             #[cfg(windows)]
             unsafe {
                 // Windows synchronizes process environment access. WebView2 inherits the app's staging location.
@@ -81,7 +78,7 @@ fn run() -> Result<(), Box<dyn Error>> {
                 std::env::set_var("TMP", backend.temp_directory());
             }
             let runtime = backend.runtime_directory().join("webview2");
-            app.manage(backend);
+            app.manage(backend.clone());
             let config = &app.config().app.windows[0];
             WebviewWindowBuilder::from_config(app.handle(), config)?
                 .data_directory(runtime)
@@ -99,16 +96,38 @@ fn run() -> Result<(), Box<dyn Error>> {
                     NewWindowResponse::Deny
                 })
                 .build()?;
+            tauri::async_runtime::spawn_blocking(move || {
+                if let Err(error) = backend.check_media() {
+                    eprintln!("{error}");
+                }
+            });
             Ok(())
         })
         .on_webview_event(|webview, event| {
-            if let WebviewEvent::DragDrop(DragDropEvent::Drop { paths, .. }) = event {
-                let paths = paths
-                    .iter()
-                    .filter_map(|path| path.to_str())
-                    .collect::<Vec<_>>();
-                if !paths.is_empty() {
-                    let _ = webview.emit_to("main", "input-drop", json!({ "paths": paths }));
+            if let WebviewEvent::DragDrop(drag) = event {
+                match drag {
+                    DragDropEvent::Enter { paths, .. } => {
+                        let _ = webview.emit_to(
+                            "main",
+                            "input-drag",
+                            json!({ "active": !paths.is_empty() }),
+                        );
+                    }
+                    DragDropEvent::Leave => {
+                        let _ = webview.emit_to("main", "input-drag", json!({ "active": false }));
+                    }
+                    DragDropEvent::Drop { paths, .. } => {
+                        let _ = webview.emit_to("main", "input-drag", json!({ "active": false }));
+                        let paths = paths
+                            .iter()
+                            .filter_map(|path| path.to_str())
+                            .collect::<Vec<_>>();
+                        if !paths.is_empty() {
+                            let _ =
+                                webview.emit_to("main", "input-drop", json!({ "paths": paths }));
+                        }
+                    }
+                    _ => {}
                 }
             }
         })

@@ -8,6 +8,7 @@
 - Tauri 命令形如 `invoke("get_job", { request: { ipc_version: 1, payload: { job_id } } })`。Rust 命令的业务参数为 `request`，内层 DTO 字段采用 snake_case。失败采用 `{ code, message }`，前端以 `code` 匹配本地化文字，诊断详情按纯文本呈现。[Tauri 调用 Rust](https://v2.tauri.app/develop/calling-rust/)
 - `subscribe` 订阅 `job-event`，返回解除订阅函数。事件携带 `{ ipc_version, snapshot }`。重连先订阅再读取 `list_jobs` 或 `get_job`，事件和读取结果按任务 ID 合并，采用每个任务收到的最高 `sequence`。离开页面时解除订阅。[Tauri 事件订阅](https://v2.tauri.app/develop/calling-frontend/)
 - 桌面端可通过 `subscribeInputDrop` 订阅窗口的 `input-drop` 事件。事件携带 `{ paths }`，为 Windows 本机拖放提供实际路径，接收后沿用 `discover_inputs` 的验证与探测。
+- 可选的 `subscribeInputDrag` 订阅 `input-drag`，接收 `{ active: boolean }`。文件进入窗口时为 `true`，离开或释放时为 `false`。用于显示拖放反馈。路径仍通过 `input-drop` 交付，原 IPC v1 调用方可继续使用。
 
 ## 命令
 

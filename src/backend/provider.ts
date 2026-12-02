@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { connectDesktopBackend, type TauriTransport } from "@ipc/desktop.ts";
-import { createMockBackend } from "@ipc/mock.ts";
 import { IPC_VERSION, type Backend, type Failure, type JobSnapshot } from "@ipc/types.ts";
 
 declare global {
@@ -26,6 +25,7 @@ export async function createAppBackend(options?: {
       return { backend, versionError: null };
     } catch (error) {
       const failure = error as Failure;
+      const { createMockBackend } = await import("@ipc/mock.ts");
       return {
         backend: createMockBackend({ stageDelayMs: options?.mockStageDelayMs }),
         versionError: failure,
@@ -33,6 +33,7 @@ export async function createAppBackend(options?: {
     }
   }
 
+  const { createMockBackend } = await import("@ipc/mock.ts");
   const backend = createMockBackend({ stageDelayMs: options?.mockStageDelayMs ?? 180 });
   const info = await backend.invoke("get_backend_info", {});
   if (info.ipc_version !== IPC_VERSION) {
@@ -48,5 +49,5 @@ export function mergeJobSnapshot(current: JobSnapshot | null, incoming: JobSnaps
   if (!current || current.id !== incoming.id) {
     return incoming;
   }
-  return incoming.sequence >= current.sequence ? incoming : current;
+  return incoming.sequence > current.sequence ? incoming : current;
 }

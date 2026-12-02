@@ -11,6 +11,11 @@ use crate::{
 
 const DEMUXERS: &str =
     "aac,aiff,ape,asf,caf,dsf,flac,matroska,webm,mov,mp4,m4a,3gp,3g2,mj2,mp3,ogg,tta,w64,wav,wv";
+const AUDIO_ENTRIES: &str = concat!(
+    "stream=codec_name,codec_tag_string,codec_type,profile,sample_fmt,sample_rate,",
+    "bits_per_sample,bits_per_raw_sample,channels,channel_layout,duration,bit_rate:",
+    "stream_disposition=attached_pic:format=format_name,duration"
+);
 
 #[derive(Default, Deserialize)]
 struct Stream {
@@ -52,7 +57,7 @@ struct ProbeOutput {
     #[serde(default)]
     format: Format,
     #[serde(default)]
-    chapters: Vec<serde_json::Value>,
+    chapters: Vec<serde::de::IgnoredAny>,
 }
 
 pub(crate) struct Probe {
@@ -80,19 +85,31 @@ pub(crate) fn probe(
     cancel: &Cancellation,
     audit: &mut Vec<CommandRecord>,
 ) -> Result<Probe> {
+    let entries = format!("{AUDIO_ENTRIES}:stream_tags:format_tags:chapter=id");
+    probe_entries(path, tools, scratch, cancel, audit, &entries)
+}
+
+pub(crate) fn probe_audio(
+    path: &Path,
+    tools: &MediaTools,
+    scratch: &Path,
+    cancel: &Cancellation,
+    audit: &mut Vec<CommandRecord>,
+) -> Result<Audio> {
+    Ok(probe_entries(path, tools, scratch, cancel, audit, AUDIO_ENTRIES)?.audio)
+}
+
+fn probe_entries(
+    path: &Path,
+    tools: &MediaTools,
+    scratch: &Path,
+    cancel: &Cancellation,
+    audit: &mut Vec<CommandRecord>,
+    entries: &str,
+) -> Result<Probe> {
     let mut args = vec!["-v".into(), "error".into()];
     args.extend(local_input());
-    args.extend(
-        [
-            "-show_streams",
-            "-show_format",
-            "-show_chapters",
-            "-of",
-            "json",
-            "-i",
-        ]
-        .map(str::to_owned),
-    );
+    args.extend(["-show_entries", entries, "-of", "json", "-i"].map(str::to_owned));
     args.push(path_argument(path)?);
     let json = tools.capture(Tool::Probe, &args, scratch, cancel, audit)?;
     let mut result: ProbeOutput = serde_json::from_slice(&json)
@@ -281,23 +298,31 @@ pub(crate) fn encode_args(
 
 pub(crate) struct Pcm {
     pub samples: u64,
-    pub digest: String,
+    pub digest: Option<String>,
 }
 
 pub(crate) fn decode(
     path: &Path,
     audio: &Audio,
+    exact_samples: bool,
     tools: &MediaTools,
     scratch: &Path,
     cancel: &Cancellation,
     audit: &mut Vec<CommandRecord>,
 ) -> Result<Pcm> {
     let mut args = input_args(path)?;
-    // IEEE binary64 represents every 32-bit integer PCM sample and every float32 value exactly.
-    // The caller rules out strict verification for wider integers which may round in this representation.
-    args.extend(["-c:a", "pcm_f64le", "-f", "f64le", "pipe:1"].map(str::to_owned));
-    let (bytes, digest) = tools.digest(&args, scratch, cancel, audit)?;
-    let frame_bytes = u64::from(audio.channels) * 8;
+    let (bytes, digest, sample_bytes) = if exact_samples {
+        // Binary64 retains every 32-bit integer PCM sample and every float32 value exactly.
+        args.extend(["-c:a", "pcm_f64le", "-f", "f64le", "pipe:1"].map(str::to_owned));
+        let (bytes, digest) = tools.digest(&args, scratch, cancel, audit)?;
+        (bytes, Some(digest), 8)
+    } else {
+        // AAC still gets a full decode. Only its sample count is used in verification.
+        args.extend(["-c:a", "pcm_s16le", "-f", "s16le", "pipe:1"].map(str::to_owned));
+        let bytes = tools.count_pcm_bytes(&args, scratch, cancel, audit)?;
+        (bytes, None, 2)
+    };
+    let frame_bytes = u64::from(audio.channels) * sample_bytes;
     if bytes == 0 || bytes % frame_bytes != 0 {
         return Err(Failure::new(
             "invalid_pcm",
