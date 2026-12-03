@@ -1,5 +1,13 @@
 # 开发交接
 
+## 2026-12-03 私有仓库与首个版本发布
+
+- 用户授权建立 [KamiyaShizumi/itunesuphelper](https://github.com/KamiyaShizumi/itunesuphelper) 私有仓库。以原有历史推送共享 `main`，并创建版本标签 `v0.0.0.009`。源码整理与本次 Windows x64 优化构建对应 `4fc4443`。
+- 根目录 README 提供目录导航，构建、测试和发布文档分开。七张图标预览移入 `art/icon/previews/`，逐个核对 SHA-256。十二份历史构建与安装日志归入 `.work/logs/windows-history/`。本地候选包、依赖和运行数据保存在项目的忽略目录。
+- [0.0.0.009](https://github.com/KamiyaShizumi/itunesuphelper/releases/tag/v0.0.0.009) 是源码预发布。已校验远端三份附件的摘要。固定媒体工具的完整对应源码和构建材料仍待补齐，完整安装包供本机使用。详见 [发布与依赖说明](RELEASING.md)。
+- 共通过 7 项 React 测试、11 项 IPC 测试和 7 组真实转码回归。优化构建首次遇到 MSVC 长路径限制，`0.0.0.008` 保留为空号。将构建目录缩短到 `.work/r` 后生成 `0.0.0.009`，并在 Windows 10 22H2 x64 实测主窗口正常打开且没有可见控制台。
+- 临时安装回归验证了从 `0.0.0.007` 升至 `0.0.0.009`、拒绝降级、占用时阻止卸载，以及卸载后保留设置和用户文件。远端发布回执、构建与测试日志在 `.work/repository-preparation/`。
+
 ## 2026-12-03 Windows 启动控制台修复
 
 - 桌面主程序在 Windows 调试和发布构建中均使用图形子系统。核对旧调试构建 `0.0.0.006` 的 PE 子系统为控制台（3），新调试构建 `0.0.0.007` 为图形（2）。源码提交为 `3d7871b`。[Rust 运行时参考](https://doc.rust-lang.org/reference/runtime.html#the-windows_subsystem-attribute)

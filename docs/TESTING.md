@@ -17,7 +17,7 @@ npm.cmd run build
 
 ```powershell
 $mediaBin = $env:FFMPEG_9_1_ESSENTIALS_BIN
-$env:CARGO_TARGET_DIR = Join-Path (Get-Location) .work/target-desktop
+$env:CARGO_TARGET_DIR = Join-Path (Get-Location) .work/r
 cargo test --locked --manifest-path src-tauri/Cargo.toml --target x86_64-pc-windows-msvc
 cargo build --locked --manifest-path src-tauri/Cargo.toml --target x86_64-pc-windows-msvc --bin itunes-audit
 $auditExe = Join-Path $env:CARGO_TARGET_DIR x86_64-pc-windows-msvc/debug/itunes-audit.exe

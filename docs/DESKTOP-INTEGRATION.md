@@ -5,16 +5,17 @@
 在 Git 检出的项目根目录使用 x64 MSVC 开发环境。准备 Python 3.11 或更新版本、Visual Studio Build Tools、Windows SDK、WebView2、Rust 1.92 或更新版本及 Node.js。新设备先核对 `cargo -V` 和 `rustc -vV`。[Tauri Windows 构建前提](https://v2.tauri.app/start/prerequisites/#windows)
 
 ```powershell
-$env:CARGO_TARGET_DIR = Join-Path (Get-Location) .work/target-desktop
+$env:CARGO_TARGET_DIR = Join-Path (Get-Location) .work/r
 npm.cmd ci
 python scripts/desktop_build.py
 cargo rustc --locked --manifest-path src-tauri/Cargo.toml --release --target x86_64-pc-windows-msvc --bin itunes-maintenance -- -C target-feature=+crt-static
-python scripts/package_desktop.py VERSION $env:FFMPEG_9_1_ESSENTIALS_BIN --makensis MAKENSIS --maintenance .work/target-desktop/x86_64-pc-windows-msvc/release/itunes-maintenance.exe
+$maintenance = Join-Path $env:CARGO_TARGET_DIR x86_64-pc-windows-msvc/release/itunes-maintenance.exe
+python scripts/package_desktop.py VERSION $env:FFMPEG_9_1_ESSENTIALS_BIN --makensis MAKENSIS --maintenance $maintenance
 ```
 
 `VERSION` 取构建输出的完整四段版本。`.work/builds/` 的构建记录及 Git 版本标签共同决定下一个编号。构建脚本锁定本地版本分配，记录 UTC 编译时间、ISO 周、Git 提交、输入摘要和可执行文件 SHA-256。失败构建占用已分配编号。同一构建可复用到 Unpack 和 Install。达到第 999 个构建后，PATCH 进位并从 001 开始。
 
-本机已验证 Rustup 管理的共享 Rust 1.100.1 x64 MSVC。使用 `--dev` 生成调试版。Cargo 依赖已经缓存时可追加 `--offline`。编译输出和 Node 依赖留在本项目。
+本机已验证 Rustup 管理的共享 Rust 1.100.1 x64 MSVC。使用 `--dev` 生成调试版。Cargo 依赖已经缓存时可追加 `--offline`。编译输出和 Node 依赖留在本项目。检出路径较深时，使用 `.work/r` 这样的短构建目录，降低 MSVC 链接时遇到路径长度限制的风险。
 
 设置 `FFMPEG_9_1_ESSENTIALS_BIN` 指向 [项目媒体工具清单](../tooling/media-tools.windows-x64.json)所列官方 ZIP 解压后的 `bin`。打包时校验 FFmpeg 和 ffprobe 的 SHA-256，并随包写入许可证。`MAKENSIS` 指向 NSIS 3.13 的 `makensis.exe`，官方归档 SHA-256 为 `ba63dffc4410ee89193e1cb5a41989991bd77c61068da17e3156d136b7b0b3d8`。[NSIS 官方归档](https://sourceforge.net/projects/nsis/files/NSIS%203/3.13/nsis-3.13.zip/download)
 
