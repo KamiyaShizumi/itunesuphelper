@@ -59,6 +59,7 @@ def source_digest():
         "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--",
         "src", "src-tauri", "ipc", "art/icon/final", "tooling", "scripts",
         "package.json", "package-lock.json", "index.html", "tsconfig.json", "vite.config.ts",
+        "COPYRIGHT", "LICENSE",
     )
     combined = hashlib.sha256()
     for relative in sorted(set(paths.split("\0")) - {""}):

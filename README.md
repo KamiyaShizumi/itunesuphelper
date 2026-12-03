@@ -36,4 +36,4 @@ Codex 主责后端与构建，Antigravity 主责 React 界面。双方在共享 
 | [docs/](docs/) 与 [releases/](releases/README.md) | 开发与发行文档、版本入口 |
 | `.work/`、`dist/`、`node_modules/` | 本机工作文件、构建输出和 npm 依赖 |
 
-主项目采用 GPL 第 3 版或使用者选择的任何后续版本（`GPL-3.0-or-later`）。[许可证全文](LICENSE)
+主项目采用 GPL 第 3 版或任何后续版本（`GPL-3.0-or-later`）。[项目版权声明](COPYRIGHT) [许可证全文](LICENSE)

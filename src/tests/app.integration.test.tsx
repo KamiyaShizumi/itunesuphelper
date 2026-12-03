@@ -247,7 +247,26 @@ describe("iTunes Upload Helper M3 Frontend Integration", () => {
     const devLink = within(aboutDialog).getByRole("link", { name: "KamiyaShizumi" });
     expect(devLink).toHaveAttribute("href", "https://github.com/KamiyaShizumi");
     expect(within(aboutDialog).getByText("GPL-3.0-or-later")).toBeInTheDocument();
+    expect(within(aboutDialog).getByText("Software Version")).toBeInTheDocument();
+    expect(within(aboutDialog).getByText("Build Time")).toBeInTheDocument();
+    expect(within(aboutDialog).queryByText("Build Type / Target")).not.toBeInTheDocument();
+    expect(within(aboutDialog).getByText("Copyright (C) 2026 KamiyaShizumi and contributors")).toBeInTheDocument();
     await user.click(within(aboutDialog).getByRole("button", { name: "View Full GPLv3 License" }));
     expect(within(aboutDialog).getByText(/GNU GENERAL PUBLIC LICENSE/)).toBeInTheDocument();
+  });
+
+  it("shows the requested Chinese About labels and license notice", async () => {
+    const { user } = renderApp();
+    await user.click(await screen.findByRole("button", { name: "设置" }));
+    const settings = within(screen.getByRole("dialog", { name: "设置" }));
+    await user.click(settings.getByRole("button", { name: /关于/ }));
+    const about = within(await screen.findByRole("dialog", { name: /关于/ }));
+
+    expect(about.getByText("软件版本")).toBeInTheDocument();
+    expect(about.getByText("构建时间")).toBeInTheDocument();
+    expect(about.queryByText("构建类型 / 目标架构")).not.toBeInTheDocument();
+    expect(about.getByText(
+      "本程序依据 GNU General Public License 第 3 版或任何后续版本（GPL-3.0-or-later）发布。",
+    )).toBeInTheDocument();
   });
 });

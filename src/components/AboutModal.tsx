@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { getDictionary, type Language } from "@/i18n/index.ts";
 import type { About, Backend } from "@ipc/types.ts";
+import copyrightNotice from "../../COPYRIGHT?raw";
 import gplLicenseText from "../../LICENSE?raw";
 import iconPng from "../../art/icon/final/ui-256.png";
 import { AppButton } from "./ui/AppButton.tsx";
@@ -101,22 +102,17 @@ export function AboutModal({ open, backend, lang, onClose }: AboutModalProps) {
           <span className="detail-kv__v mono">{versionDisplay}</span>
         </div>
         <div className="detail-kv">
-          <span className="detail-kv__k">{dict.about.builtAtUtc}</span>
+          <span className="detail-kv__k">{dict.about.buildTime}</span>
           <span className="detail-kv__v mono">{about?.built_at_utc ?? dict.app.notProvided}</span>
         </div>
         <div className="detail-kv">
           <span className="detail-kv__k">{dict.about.commit}</span>
           <span className="detail-kv__v mono">{about?.commit ?? dict.app.notProvided}</span>
         </div>
-        <div className="detail-kv">
-          <span className="detail-kv__k">{dict.about.buildType} / {dict.about.target}</span>
-          <span className="detail-kv__v mono">
-            {about?.build_type ?? dict.app.notProvided} / {about?.target ?? dict.app.notProvided}
-          </span>
-        </div>
       </div>
 
       <div className="about-license-block">
+        <div>{copyrightNotice.trim()}</div>
         <div className="about-license-block__grant">{dict.about.licenseGrant}</div>
         <div>
           <AppButton

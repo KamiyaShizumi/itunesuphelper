@@ -52,13 +52,16 @@ def main():
         "iTunesUploadHelper.exe": args.app_exe,
         "bin/ffmpeg.exe": media_bin / "ffmpeg.exe",
         "bin/ffprobe.exe": media_bin / "ffprobe.exe",
-        "licenses/iTunesUploadHelper.txt": ROOT / "LICENSE",
         "licenses/FFmpeg.txt": media_bin.parent / "LICENSE",
         "licenses/IBM-Plex-Sans.txt": ROOT / "node_modules/@fontsource/ibm-plex-sans/LICENSE",
         "licenses/IBM-Plex-Mono.txt": ROOT / "node_modules/@fontsource/ibm-plex-mono/LICENSE",
         "licenses/Noto-Sans-SC.txt": ROOT / "node_modules/@fontsource-variable/noto-sans-sc/LICENSE",
     }
     hashes = {name: digest(path) for name, path in files.items()}
+    project_license_name = "licenses/iTunesUploadHelper.txt"
+    copyright_notice = (ROOT / "COPYRIGHT").read_bytes().rstrip()
+    project_license = copyright_notice + b"\n\n" + (ROOT / "LICENSE").read_bytes()
+    hashes[project_license_name] = hashlib.sha256(project_license).hexdigest()
     verify_x64_image(args.app_exe)
     for tool in ("ffmpeg", "ffprobe"):
         if hashes[f"bin/{tool}.exe"] != media[f"{tool}_sha256"]:
@@ -90,6 +93,8 @@ def main():
                 shutil.copyfileobj(original, copy)
             if digest(output) != hashes[name]:
                 raise ValueError(f"Staged file changed while copying: {name}")
+        with (stage / project_license_name).open("xb") as output:
+            output.write(project_license)
         with (stage / "manifest.json").open("x", encoding="utf-8", newline="\n") as record:
             record.write(manifest)
         stage.rename(target)

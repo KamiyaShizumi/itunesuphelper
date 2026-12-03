@@ -86,7 +86,9 @@ def build_installer(build_dir, build, unpack, compiler, maintenance):
     maintenance = maintenance.resolve(strict=True)
     license_file = compiler.parent / "COPYING"
     icon = ROOT / "art/icon/final/icon.ico"
-    project_license = ROOT / "LICENSE"
+    project_license = unpack / "licenses/iTunesUploadHelper.txt"
+    with project_license.open(encoding="utf-8") as source:
+        copyright_notice = source.readline().strip()
     compiler_hash, maintenance_hash, script_hash, notice_hash, icon_hash, license_hash = (
         digest(path) for path in (compiler, maintenance, installer, license_file, icon, project_license)
     )
@@ -130,6 +132,7 @@ def build_installer(build_dir, build, unpack, compiler, maintenance):
         configuration = {
             "SETUP": output, "VERSION": build["version"], "PAYLOAD": payload,
             "ICON_FILE": icon, "LICENSE_FILE": project_license, "MAINTENANCE": maintenance,
+            "PROJECT_COPYRIGHT": copyright_notice,
             "PAYLOAD_KIB": (total + 1023) // 1024,
         }
         defines = [f"/D{key}={value}" for key, value in configuration.items()]

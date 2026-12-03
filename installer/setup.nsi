@@ -15,7 +15,7 @@ VIFileVersion "${VERSION}"
 VIAddVersionKey /LANG=1033 "ProductName" "iTunes Upload Helper"
 VIAddVersionKey /LANG=1033 "FileDescription" "iTunes Upload Helper Setup"
 VIAddVersionKey /LANG=1033 "CompanyName" "KamiyaShizumi"
-VIAddVersionKey /LANG=1033 "LegalCopyright" "Copyright KamiyaShizumi and contributors"
+VIAddVersionKey /LANG=1033 "LegalCopyright" "${PROJECT_COPYRIGHT}"
 VIAddVersionKey /LANG=1033 "ProductVersion" "${VERSION}"
 VIAddVersionKey /LANG=1033 "FileVersion" "${VERSION}"
 

@@ -8,6 +8,7 @@ export interface AppDialogProps {
   open: boolean;
   title: string;
   size?: "md" | "lg";
+  className?: string;
   dismissible?: boolean;
   closeLabel: string;
   onClose?: () => void;
@@ -19,6 +20,7 @@ export function AppDialog({
   open,
   title,
   size = "md",
+  className = "",
   dismissible = true,
   closeLabel,
   onClose,
@@ -87,7 +89,7 @@ export function AppDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className={`app-dialog app-dialog--${size}`}
+        className={`app-dialog app-dialog--${size} ${className}`.trim()}
         onKeyDown={handleKeyDown}
       >
         <div className="app-dialog__header">

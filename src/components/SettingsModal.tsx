@@ -97,6 +97,7 @@ export function SettingsModal({
         open={open}
         title={dict.settings.title}
         size="lg"
+        className="settings-dialog"
         closeLabel={dict.app.close}
         onClose={onClose}
         footer={
@@ -138,15 +139,15 @@ export function SettingsModal({
         </section>
 
         <section className="settings-section">
-          <h3 className="settings-section__title">{dict.settings.outputTitle}</h3>
-          <div className="settings-output-row">
-            <span className="settings-output-row__path mono">
-              {settings.output_directory ?? dict.settings.outputUnset}
-            </span>
+          <div className="settings-section__heading">
+            <h3 className="settings-section__title">{dict.settings.outputTitle}</h3>
             <AppButton size="sm" variant="secondary" onClick={onChooseOutputDir}>
               {dict.settings.chooseOutput}
             </AppButton>
           </div>
+          <span className="settings-path mono">
+            {settings.output_directory ?? dict.settings.outputUnset}
+          </span>
         </section>
 
         <section className="settings-section">
@@ -154,8 +155,9 @@ export function SettingsModal({
           {usage ? (
             <>
               <div className="storage-summary num">
-                <span>
-                  {dict.settings.appDirLabel} <span className="mono">{usage.app_directory}</span>
+                <span className="storage-summary__directory">
+                  <span>{dict.settings.appDirLabel}</span>
+                  <span className="settings-path mono">{usage.app_directory}</span>
                 </span>
                 <span>{interpolate(dict.settings.totalUsed, { bytes: formatDecimalBytes(totalBytes, lang) })}</span>
                 <span>{interpolate(dict.settings.cleanable, { bytes: formatDecimalBytes(totalCleanableBytes, lang) })}</span>
