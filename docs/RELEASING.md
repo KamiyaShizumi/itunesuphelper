@@ -2,6 +2,8 @@
 
 GitHub 私有仓库为 [KamiyaShizumi/itunesuphelper](https://github.com/KamiyaShizumi/itunesuphelper)。在共享 `main` 上保留原始提交历史。每个 [Release](https://github.com/KamiyaShizumi/itunesuphelper/releases) 以完整四段版本为标题，标签形如 `v0.0.0.008`。
 
+公开候选从已验收的审阅提交单独准备。发布前核对可达 Git 历史、许可证与第三方来源，验证候选源码和合成媒体实测记录。此阶段的构建、截图和报告供本地审阅。各组件的许可及来源见[第三方许可](../NOTICE.md)。
+
 ## 源码预发布
 
 1. 核对项目工作树、[测试结果](TESTING.md)和远端可见性。用 [Windows 构建流程](DESKTOP-INTEGRATION.md#版本与本地打包)生成四段版本及 `build.json`。

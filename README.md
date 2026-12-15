@@ -1,39 +1,49 @@
-# iTunes Upload Helper
+<p align="center"><img src="art/icon/final/ui-256.png" width="96" height="96" alt="iTunes Upload Helper 图标"></p>
+<h1 align="center">iTunes Upload Helper</h1>
+<p align="center"><strong>简体中文</strong> / <a href="README.en.md" lang="en">English</a></p>
+<p align="center"><strong>在 Windows 上将音频转换成适合 Apple Music 导入的 M4A</strong><br>批量添加文件，按需选择无损 ALAC 或有损 AAC-LC，在本机完成转换。</p>
+<p align="center"><a href="docs/releases/0.0.1.001.md">0.0.1.001 候选说明</a> / <a href="#快速开始">快速开始</a> / <a href="#从源码构建">从源码构建</a></p>
 
-面向 Apple Music 的本地桌面音频转换工具，兼顾 iTunes 导入。添加音频文件或文件夹，选择转换预设，再导出 `.m4a`。
+![Windows 桌面版的完成页面，显示合成音频已导出为通过无损验证的 ALAC](docs/images/export-zh.png)
 
-- 根据源音频推荐无损 ALAC 或有损 AAC-LC，支持逐文件手动选择。
-- ALAC 通过完整解码比较验证音频。标签与封面尽力保留并独立回读。结果详情提供实际 FFmpeg 命令。
-- 高压缩率成品包含标签和封面在内必须小于 **200,000,000 字节**。导出时避让已有文件，保留源文件。
+## 支持范围
 
-Windows 10 22H2 x64 已通过桌面启动和真实 ALAC 转换验证。Windows 11 x64 为目标平台，macOS arm64 纳入后续规划。[Windows 实测记录](docs/DESKTOP-INTEGRATION.md)
-
-## 获取版本
-
-[GitHub Releases](https://github.com/KamiyaShizumi/itunesuphelper/releases) 按完整四段版本号提供源码归档、构建记录和校验清单。[本地产物说明](releases/README.md)列出 Windows 安装包和免安装版入口。
-
-## 开发与验证
-
-技术栈为 Tauri、Rust、React 和固定版本的 FFmpeg/ffprobe。首次浏览器预览在项目根目录运行 `npm.cmd ci` 和 `npm.cmd run dev`，界面会标记模拟模式。
-
-- [Windows 桌面构建和打包](docs/DESKTOP-INTEGRATION.md#版本与本地打包)
-- [前端、IPC、真实转码及安装回归](docs/TESTING.md)
-- [发布流程和第三方来源](docs/RELEASING.md)
-- [开发入口](AGENTS.md)、[任务与分工](INST.md)、[产品与验收规范](SPEC.md)、[开发交接](docs/HANDOFF.md)
-
-Codex 主责后端与构建，Antigravity 主责 React 界面。双方在共享 `main` 上使用版本化 IPC 协作。
-
-## 目录
-
-| 位置 | 内容 |
+| 项目 | 支持情况 |
 | --- | --- |
-| [src/](src/) | React 界面、样式、本地化和前端集成测试 |
-| [src-tauri/](src-tauri/) | Rust 音频核心、Tauri 桌面入口、审计与安装维护工具 |
-| [ipc/](ipc/) | [IPC v1 契约](docs/API.md)、桌面适配器与浏览器模拟后端 |
-| [installer/](installer/) 与 [scripts/](scripts/) | NSIS 安装器和构建、打包、版本校验脚本 |
-| [tests/](tests/) 与 [tooling/](tooling/) | 真实媒体与安装回归、固定媒体工具清单 |
-| [art/icon/](art/icon/README.md) | 候选原图、定稿、尺寸预览和素材来源 |
-| [docs/](docs/) 与 [releases/](releases/README.md) | 开发与发行文档、版本入口 |
-| `.work/`、`dist/`、`node_modules/` | 本机工作文件、构建输出和 npm 依赖 |
+| Windows 10 22H2 x64 | 已实测桌面启动和真实转码。运行界面需要 WebView2。 |
+| Windows 11 x64 | 目标平台，待实机验证。 |
+| macOS | 后续计划。 |
+| 输入 | 文件或文件夹，可混合使用 WAV、FLAC、MP3、M4A 等。程序以实际音频流为准。损坏文件和包含多个音轨的文件会报告错误。 |
+| 输出 | `.m4a`，可选 ALAC、AAC-LC 低压缩率或高压缩率，支持逐文件选择。 |
 
-主项目采用 GPL 第 3 版或任何后续版本（`GPL-3.0-or-later`）。[项目版权声明](COPYRIGHT) [许可证全文](LICENSE)
+ALAC 导出后会完整解码并尽可能核验音频样本。标签和封面会尝试保留，回读时发现的差异可在结果详情中查看。程序保留源文件并避让已有成品。
+
+## 快速开始
+
+1. 在 Windows x64 上启动本地构建的[免安装版](releases/README.md)。公开候选目前提供源码和说明，完整 Windows 包用于本地验证。
+2. 点击「添加文件或文件夹」或将音频拖进窗口。自动选择会给无损源推荐 ALAC、给有损源推荐 AAC 低压缩率，也可逐项修改。
+3. 点击「导出」，首次使用时选择输出目录。完成后从输出目录将 `.m4a` 手动导入 Apple Music 或 iTunes。可用[合成音频示例](examples/README.md)先试一次。
+
+## 从源码构建
+
+在 Git 检出的仓库根目录，使用 Windows x64 MSVC 环境。准备 Node.js、Rust MSVC、Python、Visual Studio Build Tools、Windows SDK、WebView2 和项目锁定的 FFmpeg/ffprobe。
+
+```powershell
+npm.cmd ci
+$env:CARGO_TARGET_DIR = Join-Path (Get-Location) .work/r
+python scripts/desktop_build.py
+```
+
+[桌面打包步骤](docs/DESKTOP-INTEGRATION.md#版本与本地打包)说明如何用固定媒体工具生成免安装版。运行 `npm.cmd run dev` 可浏览界面，页面标出的模拟模式使用合成数据。
+
+## 使用限制
+
+- 全部转换在本地运行。Apple Music 和 iTunes 的导入由用户在客户端完成。
+- AAC 高压缩率要求整个输出文件严格小于 200,000,000 字节。标签、封面或音频过大时，程序可能无法达标。ALAC 和 AAC 低压缩率的超限导出需要确认。
+- 标签和封面保留取决于输入格式及 M4A 的支持范围。请查看导出结果中的差异。应用无法保证客户端的导入或云端同步结果。
+
+## 文档与许可
+
+[项目目录与文档索引](docs/README.md) / [测试](docs/TESTING.md) / [发行说明](docs/RELEASING.md)
+
+本程序依据 GNU General Public License 第 3 版或任何后续版本（GPL-3.0-or-later）发布。[版权声明](COPYRIGHT) / [许可证全文](LICENSE) / [第三方许可](NOTICE.md)
