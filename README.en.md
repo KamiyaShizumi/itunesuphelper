@@ -1,32 +1,59 @@
-<p align="center"><img src="art/icon/final/ui-256.png" width="96" height="96" alt="iTunes Upload Helper icon"></p>
+<p align="center">
+  <img src="art/icon/final/ui-256.png" width="96" height="96" alt="iTunes Upload Helper icon">
+</p>
+
 <h1 align="center">iTunes Upload Helper</h1>
-<p align="center"><a href="README.md" lang="zh-Hans">简体中文</a> / <strong>English</strong></p>
-<p align="center"><strong>Convert audio to M4A for Apple Music on Windows</strong><br>Add files in batches, choose lossless ALAC or lossy AAC-LC, and convert locally.</p>
-<p align="center"><a href="docs/releases/0.0.1.001.md">0.0.1.001 candidate notes</a> / <a href="#quick-start">Quick start</a> / <a href="#build-from-source">Build from source</a></p>
 
-![Windows desktop results showing a synthetic audio file exported as verified lossless ALAC](docs/images/export-en.png)
+<p align="center">
+  <a href="README.md" lang="zh-Hans">简体中文</a> / <strong>English</strong>
+</p>
 
-## Support
+<p align="center">
+  <strong>Convert an album to M4A for Apple Music or iTunes.</strong><br>
+  Drop in a folder and choose ALAC or AAC for each track. Conversion runs locally and keeps the original files intact.
+</p>
 
-| Area | Status |
-| --- | --- |
-| Windows 10 22H2 x64 | Desktop startup and actual conversion tested. The interface requires WebView2. |
-| Windows 11 x64 | Target platform. Hardware verification pending. |
-| macOS | Planned. |
-| Input | Files or folders with mixed formats such as WAV, FLAC, MP3, and M4A. The app inspects the audio stream. Damaged or multi-track files are reported as errors. |
-| Output | `.m4a` with ALAC or one of two AAC-LC presets. Each file can use its own preset. |
+<p align="center">
+  <img src="https://img.shields.io/badge/Windows-x64-0078D4?style=flat-square" alt="Windows x64">
+  <img src="https://img.shields.io/badge/M4A-ALAC_%7C_AAC--LC-8058B0?style=flat-square" alt="M4A: ALAC / AAC-LC">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0--or--later-4B5563?style=flat-square" alt="GPL-3.0-or-later"></a>
+</p>
 
-ALAC exports are fully decoded so the app can verify audio samples where possible. The app attempts to preserve tags and artwork and reports discrepancies in the export details. It preserves the originals and picks new names when outputs already exist.
+<p align="center">
+  <a href="#export-your-first-album"><strong>Quick start</strong></a> &nbsp;/&nbsp;
+  <a href="#choose-a-preset">Presets</a> &nbsp;/&nbsp;
+  <a href="#build-from-source">Build from source</a> &nbsp;/&nbsp;
+  <a href="releases/README.md">Release notes</a>
+</p>
 
-## Quick start
+<p align="center">
+  <a href="docs/images/export-en.png"><img src="docs/images/export-en.png" width="100%" alt="The results compare sample rate, bit depth, channels, and sample counts for the source WAV and the exported ALAC file."></a><br>
+  <sub>This two-second test tone has 96,000 samples per channel, both in the original WAV and in the ALAC export.</sub>
+</p>
 
-1. On Windows x64, launch the locally built [portable app](releases/README.md). This candidate is prepared for source release. Full Windows packages are for local testing.
-2. Select **Add Files or Folders**, or drop audio into the window. Automatic selection recommends ALAC for lossless sources and AAC with lower compression for lossy sources. You can change each preset.
-3. Select **Export** and choose an output folder on first use. After conversion, manually import the `.m4a` files into Apple Music or iTunes. Try the [synthetic audio example](examples/README.md) first.
+## Export your first album
+
+1. Drop an album folder into the window or select **Add Files or Folders**. A batch can contain WAV, FLAC, MP3, and M4A files together.
+2. Review the suggested preset for each track. For example, you can use ALAC for the FLAC tracks and AAC for an MP3 interview in the same folder.
+3. Select **Export**, choose an output folder, and confirm the list. When conversion finishes, select **Open Output Folder** and import the `.m4a` files into your Apple Music or iTunes library.
+
+In the results, select **Show Full Parameters** to compare the source and export side by side.
+
+## Choose a preset
+
+| Goal | Preset | How it works |
+| --- | --- | --- |
+| Preserve samples from a lossless source | ALAC | The app decodes the output, compares audio samples, and reports the result. |
+| Convert lossy sources to M4A | AAC-LC, low compression | Targets 320 kbps. The app can copy a compatible AAC-LC stream directly. |
+| Save space on long recordings | AAC-LC, high compression | Starts at 96 kbps and adapts to keep the file under 200 MB (200,000,000 bytes), including tags and artwork. |
+
+**Automatic selection** recommends ALAC for lossless sources and low-compression AAC for lossy ones. If an ALAC or low-compression AAC file reaches the size threshold, you can confirm the export to proceed.
+
+The app copies compatible tags and artwork, reads them back, and lists any differences in the results. If a filename is taken, the app picks a new one.
 
 ## Build from source
 
-Use a Windows x64 MSVC environment and run from a Git checkout. The build uses Node.js, MSVC Rust, Python, Visual Studio Build Tools, the Windows SDK, WebView2, and the pinned FFmpeg/ffprobe pair.
+Follow the [Windows x64 setup guide](docs/DESKTOP-INTEGRATION.md#版本与本地打包) to prepare Python, Node.js, Rust MSVC, Visual Studio Build Tools, the Windows SDK, and WebView2. At the repository root, run:
 
 ```powershell
 npm.cmd ci
@@ -34,16 +61,14 @@ $env:CARGO_TARGET_DIR = Join-Path (Get-Location) .work/r
 python scripts/desktop_build.py
 ```
 
-Follow the [Windows packaging guide (Chinese)](docs/DESKTOP-INTEGRATION.md#版本与本地打包) to stage the portable app with the pinned media tools. Run `npm.cmd run dev` for a browser preview with synthetic data, identified by its mock mode label.
+The local build uses the [pinned FFmpeg and ffprobe tools](tooling/media-tools.windows-x64.json). Follow the [packaging guide](docs/DESKTOP-INTEGRATION.md#版本与本地打包) to set up both tools alongside the portable app.
 
-## Limitations
+Run `npm.cmd run dev` for a browser preview with sample data.
 
-- Conversion runs locally. Import is handled manually in Apple Music or iTunes.
-- High-compression AAC requires the entire output to be under 200,000,000 bytes. Some inputs cannot fit after encoding. Oversize ALAC and lower-compression AAC exports require confirmation.
-- Tag and artwork preservation depends on the input and what M4A can represent. Check the export details for differences. Client import and cloud sync results can vary.
+[Project docs](docs/) / [Tests](docs/TESTING.md) / [Release process](docs/RELEASING.md)
 
-## Documentation and license
+## License
 
-[Project and documentation index](docs/README.md) / [Testing (Chinese)](docs/TESTING.md) / [Release process (Chinese)](docs/RELEASING.md)
+Copyright (C) 2026 [KamiyaShizumi](https://github.com/KamiyaShizumi) and contributors iTunes Upload Helper is licensed under the [GNU General Public License, version 3 or (at your option) any later version](LICENSE) (`GPL-3.0-or-later`).
 
-This program is released under the GNU General Public License, version 3 or any later version (GPL-3.0-or-later). [Copyright](COPYRIGHT) / [Full license](LICENSE) / [Third-party notices](NOTICE.md)
+[Copyright](COPYRIGHT) / [Third-party notices](NOTICE.md)
