@@ -400,7 +400,7 @@ fn read_manifest(directory: &Path, layout: Layout, deployed: bool) -> Result<Fil
     }
     let bytes = fs::read(&path).map_err(|error| io_error("install_manifest", &path, error))?;
     let manifest: Files = serde_json::from_slice(&bytes).map_err(|_| failure())?;
-    let matches_variant = |media_files: &[&str]| {
+    let matches_variant = |media_files: &'static [&'static str]| {
         manifest.files.len() == layout.files(deployed).count() + media_files.len()
             && layout.files(deployed).chain(media_files.iter().copied()).all(|name| {
                 manifest.files.get(name).is_some_and(|value| {
