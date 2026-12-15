@@ -1,39 +1,74 @@
-# iTunes Upload Helper
+<p align="center">
+  <img src="art/icon/final/ui-256.png" width="96" height="96" alt="iTunes Upload Helper 图标">
+</p>
 
-面向 Apple Music 的本地桌面音频转换工具，兼顾 iTunes 导入。添加音频文件或文件夹，选择转换预设，再导出 `.m4a`。
+<h1 align="center">iTunes Upload Helper</h1>
 
-- 根据源音频推荐无损 ALAC 或有损 AAC-LC，支持逐文件手动选择。
-- ALAC 通过完整解码比较验证音频。标签与封面尽力保留并独立回读。结果详情提供实际 FFmpeg 命令。
-- 高压缩率成品包含标签和封面在内必须小于 **200,000,000 字节**。导出时避让已有文件，保留源文件。
+<p align="center">
+  <strong>简体中文</strong> / <a href="README.en.md" lang="en">English</a>
+</p>
 
-Windows 10 22H2 x64 已通过桌面启动和真实 ALAC 转换验证。Windows 11 x64 为目标平台，macOS arm64 纳入后续规划。[Windows 实测记录](docs/DESKTOP-INTEGRATION.md)
+<p align="center">
+  <strong>把整张专辑转成可导入 Apple Music 或 iTunes 的 M4A。</strong><br>
+  拖入文件夹，逐曲选择 ALAC 或 AAC。转换在本机完成，保留原文件。
+</p>
 
-## 获取版本
+<p align="center">
+  <img src="https://img.shields.io/badge/Windows-x64-0078D4?style=flat-square" alt="Windows x64">
+  <img src="https://img.shields.io/badge/M4A-ALAC_%7C_AAC--LC-8058B0?style=flat-square" alt="M4A: ALAC / AAC-LC">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0--or--later-4B5563?style=flat-square" alt="GPL-3.0-or-later"></a>
+</p>
 
-[GitHub Releases](https://github.com/KamiyaShizumi/itunesuphelper/releases) 按完整四段版本号提供源码归档、构建记录和校验清单。[本地产物说明](releases/README.md)列出 Windows 安装包和免安装版入口。
+<p align="center">
+  <a href="#导出第一张专辑"><strong>快速上手</strong></a> &nbsp;/&nbsp;
+  <a href="#选择预设">选择预设</a> &nbsp;/&nbsp;
+  <a href="#从源码构建">从源码构建</a> &nbsp;/&nbsp;
+  <a href="releases/README.md">版本记录</a>
+</p>
 
-## 开发与验证
+<p align="center">
+  <a href="docs/images/export-zh.png"><img src="docs/images/export-zh.png" width="100%" alt="导出结果并排列出 WAV 和 ALAC 的采样率、位深、声道与样本数。"></a><br>
+  <sub>这段 2 秒的测试音从 WAV 转为 ALAC 后，左右声道仍各有 96,000 个样本。</sub>
+</p>
 
-技术栈为 Tauri、Rust、React 和固定版本的 FFmpeg/ffprobe。首次浏览器预览在项目根目录运行 `npm.cmd ci` 和 `npm.cmd run dev`，界面会标记模拟模式。
+## 导出第一张专辑
 
-- [Windows 桌面构建和打包](docs/DESKTOP-INTEGRATION.md#版本与本地打包)
-- [前端、IPC、真实转码及安装回归](docs/TESTING.md)
-- [发布流程和第三方来源](docs/RELEASING.md)
-- [开发入口](AGENTS.md)、[任务与分工](INST.md)、[产品与验收规范](SPEC.md)、[开发交接](docs/HANDOFF.md)
+1. 将专辑文件夹拖入窗口，或点 **添加文件或文件夹**。同一批里可以混放 WAV、FLAC、MP3 和 M4A。
+2. 查看每首曲目的推荐预设。比如，同一目录下的 FLAC 曲目可以用 ALAC，MP3 访谈则用 AAC。
+3. 点 **导出**，选择保存位置并确认清单。转换完成后，点 **打开输出路径**，将生成的 `.m4a` 导入 Apple Music 或 iTunes 资料库。
 
-Codex 主责后端与构建，Antigravity 主责 React 界面。双方在共享 `main` 上使用版本化 IPC 协作。
+在结果页点 **展开完整参数**，就能对照转换前后的音频信息。
 
-## 目录
+## 选择预设
 
-| 位置 | 内容 |
-| --- | --- |
-| [src/](src/) | React 界面、样式、本地化和前端集成测试 |
-| [src-tauri/](src-tauri/) | Rust 音频核心、Tauri 桌面入口、审计与安装维护工具 |
-| [ipc/](ipc/) | [IPC v1 契约](docs/API.md)、桌面适配器与浏览器模拟后端 |
-| [installer/](installer/) 与 [scripts/](scripts/) | NSIS 安装器和构建、打包、版本校验脚本 |
-| [tests/](tests/) 与 [tooling/](tooling/) | 真实媒体与安装回归、固定媒体工具清单 |
-| [art/icon/](art/icon/README.md) | 候选原图、定稿、尺寸预览和素材来源 |
-| [docs/](docs/) 与 [releases/](releases/README.md) | 开发与发行文档、版本入口 |
-| `.work/`、`dist/`、`node_modules/` | 本机工作文件、构建输出和 npm 依赖 |
+| 想要的结果 | 预设 | 工作方式 |
+| --- | --- | --- |
+| 保留无损音源的采样 | ALAC | 导出后解码比对音频样本，在结果页显示核验状态。 |
+| 将有损音源整理成 M4A | AAC-LC 低压缩率 | 目标码率 320 kbps。已有符合条件的 AAC-LC 音轨可直接复制。 |
+| 为长录音节省空间 | AAC-LC 高压缩率 | 从 96 kbps 起自适应调整，让成品连同标签和封面小于 200 MB（200,000,000 字节）。 |
 
-主项目采用 GPL 第 3 版或使用者选择的任何后续版本（`GPL-3.0-or-later`）。[许可证全文](LICENSE)
+**自动推荐** 为无损音源选择 ALAC，为有损音源选择低压缩率 AAC。ALAC 和低压缩率 AAC 达到 200 MB 时，可以确认后继续导出。
+
+程序会复制兼容的标签和封面，再读回成品，把差异列在结果页。遇到同名文件时，新成品会自动改名。
+
+## 从源码构建
+
+在 Windows x64 上按[桌面构建说明](docs/DESKTOP-INTEGRATION.md#版本与本地打包)准备 Python、Node.js、Rust MSVC、Visual Studio Build Tools、Windows SDK 和 WebView2。在仓库根目录运行：
+
+```powershell
+npm.cmd ci
+$env:CARGO_TARGET_DIR = Join-Path (Get-Location) .work/r
+python scripts/desktop_build.py
+```
+
+运行本地构建时，准备[项目指定的 FFmpeg 和 ffprobe](tooling/media-tools.windows-x64.json)。[打包指南](docs/DESKTOP-INTEGRATION.md#版本与本地打包)说明了如何把工具和应用一同配置到免安装目录。
+
+运行 `npm.cmd run dev` 可在浏览器中用示例数据预览界面。
+
+[项目文档](docs/) / [测试](docs/TESTING.md) / [发布流程](docs/RELEASING.md)
+
+## 许可
+
+Copyright (C) 2026 [KamiyaShizumi](https://github.com/KamiyaShizumi) 与贡献者。iTunes Upload Helper 采用 [GNU GPL 第 3 版或任意后续版本](LICENSE)（`GPL-3.0-or-later`）。
+
+[版权声明](COPYRIGHT) / [第三方许可](NOTICE.md)
