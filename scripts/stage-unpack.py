@@ -37,9 +37,14 @@ def main():
     parser.add_argument("media_bin", type=Path, nargs="?")
     parser.add_argument("destination", type=Path)
     parser.add_argument("--build-record", type=Path)
+    parser.add_argument("--without-media-tools", action="store_true",
+                        help="Stage the app and instructions for adding the pinned tools separately.")
     args = parser.parse_args()
     media_bin = args.media_bin
-    if media_bin is None:
+    if args.without_media_tools:
+        if media_bin is not None:
+            parser.error("Omit media_bin when using --without-media-tools.")
+    elif media_bin is None:
         shared = os.environ.get("FFMPEG_9_1_ESSENTIALS_BIN")
         if not shared:
             parser.error("Set FFMPEG_9_1_ESSENTIALS_BIN or pass the pinned media bin directory.")
@@ -47,26 +52,39 @@ def main():
     target = args.destination.resolve()
     if not target.is_relative_to(ROOT) or target == ROOT:
         raise ValueError("The development Unpack directory must be within the project.")
-    media = json.loads((ROOT / "tooling/media-tools.windows-x64.json").read_text(encoding="utf-8"))
-    files = {
-        "iTunesUploadHelper.exe": args.app_exe,
-        "bin/ffmpeg.exe": media_bin / "ffmpeg.exe",
-        "bin/ffprobe.exe": media_bin / "ffprobe.exe",
-        "licenses/FFmpeg.txt": media_bin.parent / "LICENSE",
+    media_pin = ROOT / "tooling/media-tools.windows-x64.json"
+    files = {"iTunesUploadHelper.exe": args.app_exe}
+    if media_bin is None:
+        files.update({
+            "FFMPEG-SETUP.md": ROOT / "docs/FFMPEG-SETUP.md",
+            media_pin.name: media_pin,
+            "licenses/React.txt": ROOT / "node_modules/react/LICENSE",
+            "licenses/React-DOM.txt": ROOT / "node_modules/react-dom/LICENSE",
+        })
+    else:
+        files.update({
+            "bin/ffmpeg.exe": media_bin / "ffmpeg.exe",
+            "bin/ffprobe.exe": media_bin / "ffprobe.exe",
+            "licenses/FFmpeg.txt": media_bin.parent / "LICENSE",
+        })
+    files.update({
         "licenses/IBM-Plex-Sans.txt": ROOT / "node_modules/@fontsource/ibm-plex-sans/LICENSE",
         "licenses/IBM-Plex-Mono.txt": ROOT / "node_modules/@fontsource/ibm-plex-mono/LICENSE",
         "licenses/Noto-Sans-SC.txt": ROOT / "node_modules/@fontsource-variable/noto-sans-sc/LICENSE",
-    }
+    })
     hashes = {name: digest(path) for name, path in files.items()}
     project_license_name = "licenses/iTunesUploadHelper.txt"
     copyright_notice = (ROOT / "COPYRIGHT").read_bytes().rstrip()
     project_license = copyright_notice + b"\n\n" + (ROOT / "LICENSE").read_bytes()
     hashes[project_license_name] = hashlib.sha256(project_license).hexdigest()
     verify_x64_image(args.app_exe)
-    for tool in ("ffmpeg", "ffprobe"):
-        if hashes[f"bin/{tool}.exe"] != media[f"{tool}_sha256"]:
-            raise ValueError(f"{tool} differs from the project pin.")
-    document = {"scope": "development-unpack", "files": hashes}
+    if media_bin is not None:
+        media = json.loads(media_pin.read_text(encoding="utf-8"))
+        for tool in ("ffmpeg", "ffprobe"):
+            if hashes[f"bin/{tool}.exe"] != media[f"{tool}_sha256"]:
+                raise ValueError(f"{tool} differs from the project pin.")
+    scope = "external-media-unpack" if args.without_media_tools else "development-unpack"
+    document = {"scope": scope, "files": hashes}
     if args.build_record:
         build = json.loads(args.build_record.read_text(encoding="utf-8"))
         if build["sha256"] != hashes["iTunesUploadHelper.exe"]:

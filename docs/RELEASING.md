@@ -30,9 +30,20 @@ GitHub 私有仓库为 [KamiyaShizumi/itunesuphelper](https://github.com/KamiyaS
 | 内容 | 版本、来源与许可证 |
 | --- | --- |
 | iTunes Upload Helper | 本仓库对应标签。主项目使用 [GPL-3.0-or-later](../LICENSE)，依赖版本由两份 Cargo 锁文件和 [npm 锁文件](../package-lock.json)记录。 |
-| FFmpeg 与 ffprobe | Gyan 9.1 Essentials，带 GPL v3 选项的静态构建。[项目锁定清单](../tooling/media-tools.windows-x64.json)记录归档和两个可执行文件的校验值。[官方构建](https://github.com/GyanD/codexffmpeg/releases/tag/9.1)列出 [FFmpeg 源码提交](https://github.com/FFmpeg/FFmpeg/commit/74e4393595)和外部库。 |
+| FFmpeg 与 ffprobe | Gyan 9.1 Essentials，带 GPL v3 选项的静态构建。[项目锁定清单](../tooling/media-tools.windows-x64.json)记录归档和两个可执行文件的校验值。[来源核对](FFMPEG-PROVENANCE.md)记录源码提交、实测编译参数和待补材料。 |
 | NSIS | 使用 [NSIS 3.13 官方归档](https://sourceforge.net/projects/nsis/files/NSIS%203/3.13/nsis-3.13.zip/download)，安装包附带该版本的 `COPYING`。[归档校验值](DESKTOP-INTEGRATION.md#版本与本地打包) |
 | IBM Plex Sans、IBM Plex Mono、Noto Sans SC | 通过 [npm 锁文件](../package-lock.json)固定的 Fontsource 字体，安装包附 SIL OFL 许可证。 |
 | WebView2 | 来自目标系统的 Microsoft WebView2 运行时。[Tauri Windows 构建前提](https://v2.tauri.app/start/prerequisites/#windows) |
 
-当前 Gyan 构建的发行页提供 FFmpeg 主项目的源码提交和所用外部库名单。已核对的附件为预编译归档，仍缺该构建所用外部库的确切源码、补丁和构建脚本。现阶段 GitHub Release 提供源码和版本校验材料，完整安装包用于本地验证。[Gyan 9.1 发布附件](https://github.com/GyanD/codexffmpeg/releases/expanded_assets/9.1) [FFmpeg 许可证说明](https://ffmpeg.org/legal.html)
+固定媒体工具的完整对应源码待核对。当前 GitHub Release 提供源码和版本校验材料，完整安装包用于本地验证。[媒体工具来源与缺项](FFMPEG-PROVENANCE.md)
+
+## 由用户提供媒体工具的免安装包
+
+使用现有四段版本的可执行文件和对应的构建记录独立暂存。命令的第二个位置参数为新包目录。
+
+```powershell
+$build = '.work/builds/0.0.1.001'
+python scripts/stage-unpack.py "$build/iTunesUploadHelper.exe" "$build/unpack-external-media" --without-media-tools --build-record "$build/build.json"
+```
+
+将暂存目录的内容归档。该目录包含应用、项目与字体许可证、React 和 React DOM 的原始许可、媒体工具校验值和[用户准备步骤](FFMPEG-SETUP.md)。归档应在首次运行及加入任何工具之前生成。用独立解压副本验证缺少工具时的反馈、加入正确的固定工具后的转换，以及运行数据的存放位置。该流程用于免安装包，安装器走单独的打包流程。

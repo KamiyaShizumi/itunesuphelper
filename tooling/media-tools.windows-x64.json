@@ -4,7 +4,9 @@
   "ffprobe_sha256": "df0199f606faa88e9ad192732a7c3987acfb647663534c297772e17730611a08",
   "archive_sha256": "b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd",
   "archive_url": "https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-essentials_build.zip",
+  "archive_asset_id": 770807296,
+  "archive_bytes": 119467219,
   "builder": "Gyan Doshi, Windows essentials ZIP",
-  "source_commit": "74e4393595",
-  "scope": "Development verification. No release redistribution assessment."
+  "source_commit": "74e4393595cf2b5857f0da925c4e0dd74ea306e5",
+  "scope": "Verified binary identity. Bundled distribution pending corresponding source review."
 }

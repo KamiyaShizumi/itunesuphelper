@@ -6,6 +6,7 @@
 | [测试](TESTING.md) | React、Rust、IPC、真实转码及安装回归 |
 | [接口](API.md) | IPC v1 命令、事件和数据模型 |
 | [发行](RELEASING.md) | 版本标签、源码归档和第三方分发材料 |
+| [媒体工具来源](FFMPEG-PROVENANCE.md) | 固定构建的归档、源码提交与分发缺项 |
 | [版本记录](releases/0.0.1.001.md) | 0.0.1.001 候选的范围与已知限制 |
 | [开发入口](../AGENTS.md)、[分工](../INST.md)、[产品规范](../SPEC.md) | 项目约定、详细需求和验收标准 |
 | [前端交接](ANTIGRAVITY.md)、[开发记录](HANDOFF.md) | Antigravity 对接说明与历史验证 |

@@ -9,3 +9,5 @@
 | `iTunesUploadHelper-Unpack-x64/program/iTunesUploadHelper.exe` | 免安装开发版入口 |
 
 构建和打包命令见 [Windows 桌面构建](../docs/DESKTOP-INTEGRATION.md#版本与本地打包)。`.work/builds/` 保存候选包和构建记录。本目录的 Git 内容为发行索引，生成的本地安装包、便携程序和运行数据由 Git 忽略。
+
+[由用户提供媒体工具的免安装方案](../docs/RELEASING.md#由用户提供媒体工具的免安装包)将应用和固定工具分别取得。
