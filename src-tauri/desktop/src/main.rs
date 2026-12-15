@@ -52,12 +52,19 @@ fn run() -> Result<(), Box<dyn Error>> {
     let root = itunes_upload_helper_core::maintenance::application_root(&program)?;
     #[cfg(not(windows))]
     let root = program.clone();
+    // User-supplied media tools stay outside the replaceable program directory.
+    let packaged_bin = program.join("bin");
+    let media_bin = if root != program && !packaged_bin.try_exists()? {
+        root.join("bin")
+    } else {
+        packaged_bin
+    };
     register(tauri::Builder::default())
         .setup(move |app| {
             let handle = app.handle().clone();
             let backend = DesktopBackend::open_with_media(
                 &root,
-                &program.join("bin"),
+                &media_bin,
                 BuildInfo {
                     version: option_env!("ITUNES_BUILD_VERSION"),
                     build_week_utc: option_env!("ITUNES_BUILD_WEEK_UTC"),

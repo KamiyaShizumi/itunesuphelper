@@ -22,13 +22,12 @@ const PORTABLE_CONTENT: &[u8] = b"iTunes Upload Helper portable v1\n";
 const PROGRAM: &str = "program";
 const PREVIOUS: &str = ".previous-program";
 const MANIFEST: &str = "install-files.json";
+const EXTERNAL: &[&str] = &["FFMPEG-SETUP.md", "media-tools.windows-x64.json", "licenses/React.txt", "licenses/React-DOM.txt"];
+const BUNDLED: &[&str] = &["bin/ffmpeg.exe", "bin/ffprobe.exe", "licenses/FFmpeg.txt"];
 const PAYLOAD: &[&str] = &[
     "Uninstall.exe",
     "iTunesUploadHelper.exe",
     "manifest.json",
-    "bin/ffmpeg.exe",
-    "bin/ffprobe.exe",
-    "licenses/FFmpeg.txt",
     "licenses/IBM-Plex-Mono.txt",
     "licenses/IBM-Plex-Sans.txt",
     "licenses/Noto-Sans-SC.txt",
@@ -144,14 +143,14 @@ fn deploy(destination: &Path, source: &Path, layout: Layout) -> Result<()> {
             }
         }
     }
-    require_space(&root, &source, layout)?;
+    require_space(&root, &source, &new)?;
     // Copy and verify on the target volume before moving the active program directory.
     let stage = tempfile::Builder::new()
         .prefix(".program-setup-")
         .tempdir_in(&root)
         .map_err(|error| io_error("install_location", &root, error))?;
     let next = created_directory(stage.path(), PROGRAM.as_ref())?;
-    for relative in layout.files(true) {
+    for relative in new.files.keys().map(String::as_str) {
         let target = next.join(relative);
         if let Some(folder) = Path::new(relative)
             .parent()
@@ -314,12 +313,12 @@ fn lock_instance(root: &Path) -> Result<File> {
         .map_err(|error| io_error("instance_busy", &lock, error))
 }
 
-fn require_space(root: &Path, source: &Path, layout: Layout) -> Result<()> {
+fn require_space(root: &Path, source: &Path, payload: &Files) -> Result<()> {
     use std::os::windows::ffi::OsStrExt;
     use windows_sys::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
 
     let mut required = 1024 * 1024u64;
-    for name in layout.files(true).chain([MANIFEST]) {
+    for name in payload.files.keys().map(String::as_str).chain([MANIFEST]) {
         required = required.saturating_add(checked_file(&source.join(name))?.len());
     }
     let path: Vec<_> = root.as_os_str().encode_wide().chain([0]).collect();
@@ -401,12 +400,16 @@ fn read_manifest(directory: &Path, layout: Layout, deployed: bool) -> Result<Fil
     }
     let bytes = fs::read(&path).map_err(|error| io_error("install_manifest", &path, error))?;
     let manifest: Files = serde_json::from_slice(&bytes).map_err(|_| failure())?;
-    if manifest.files.len() != layout.files(deployed).count()
-        || !layout.files(deployed).all(|name| {
-            manifest.files.get(name).is_some_and(|value| {
-                value.len() == 64 && value.bytes().all(|byte| byte.is_ascii_hexdigit())
+    let matches_variant = |media_files: &[&str]| {
+        manifest.files.len() == layout.files(deployed).count() + media_files.len()
+            && layout.files(deployed).chain(media_files.iter().copied()).all(|name| {
+                manifest.files.get(name).is_some_and(|value| {
+                    value.len() == 64 && value.bytes().all(|byte| byte.is_ascii_hexdigit())
+                })
             })
-        })
+    };
+    if !matches_variant(BUNDLED)
+        && (layout != Layout::Install || !matches_variant(EXTERNAL))
     {
         return Err(failure());
     }
@@ -561,6 +564,7 @@ mod tests {
         fs::create_dir(&package).unwrap();
         let files = layout
             .files(false)
+            .chain(BUNDLED.iter().copied())
             .map(|name| {
                 let path = package.join(name);
                 fs::create_dir_all(path.parent().unwrap()).unwrap();

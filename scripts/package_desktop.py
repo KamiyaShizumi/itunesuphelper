@@ -81,6 +81,8 @@ def retain_installer(setup, releases):
 
 
 def build_installer(build_dir, build, unpack, compiler, maintenance):
+    bundle = read_json(unpack / "manifest.json")
+    external = bundle.get("scope") == "external-media-unpack"
     installer = ROOT / "installer" / "setup.nsi"
     compiler = compiler.resolve(strict=True)
     maintenance = maintenance.resolve(strict=True)
@@ -94,10 +96,13 @@ def build_installer(build_dir, build, unpack, compiler, maintenance):
     )
     configuration_hash = hashlib.sha256("".join([
         compiler_hash, maintenance_hash, script_hash, notice_hash, icon_hash, license_hash,
+        *(["external-media", digest(unpack / "manifest.json")] if external else []),
     ]).encode("ascii")).hexdigest()
     build_dir = build_dir / "install" / configuration_hash[:16]
     build_dir.mkdir(parents=True, exist_ok=True)
     filename = f"iTunesUploadHelper-Setup-{build['version_base']}-x64.exe"
+    if external:
+        filename = f"iTunesUploadHelper-Setup-{build['version']}-x64-BYO-FFmpeg.exe"
     setup = build_dir / filename
     info_file = build_dir / "setup.json"
     bundle = read_json(unpack / "manifest.json")
@@ -155,12 +160,18 @@ def build_installer(build_dir, build, unpack, compiler, maintenance):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("version", help="An existing four-part desktop build.")
-    parser.add_argument("media_bin", type=Path)
+    parser.add_argument("media_bin", type=Path, nargs="?")
+    parser.add_argument("--without-media-tools", action="store_true")
     parser.add_argument("--makensis", type=Path)
     parser.add_argument("--maintenance", type=Path)
     parser.add_argument("--retain-local", action="store_true", help="Retain a verified build in releases/.")
     args = parser.parse_args()
     version_parts(args.version)
+    if args.without_media_tools:
+        if args.media_bin or not args.makensis or args.retain_local:
+            parser.error("Use --without-media-tools with --makensis and without media_bin or --retain-local.")
+    elif args.media_bin is None:
+        parser.error("Supply media_bin for a bundled package.")
     if (args.makensis or args.retain_local) and not args.maintenance:
         parser.error("Install and managed Unpack require --maintenance.")
     directory = ROOT / ".work/builds" / args.version
@@ -170,10 +181,10 @@ def main():
     if (build["version"] != args.version or build["target"] != TARGET
             or digest(executable) != build["sha256"]):
         raise ValueError("The build record does not match the requested Windows executable.")
-    unpack = directory / "unpack"
+    unpack = directory / ("unpack-external-media" if args.without_media_tools else "unpack")
+    inputs = ["--without-media-tools"] if args.without_media_tools else [args.media_bin.resolve()]
     subprocess.run([sys.executable, ROOT / "scripts/stage-unpack.py", executable,
-                    args.media_bin.resolve(), unpack, "--build-record", record],
-                   cwd=ROOT, check=True)
+                    *inputs, unpack, "--build-record", record], cwd=ROOT, check=True)
     setup = None
     if args.makensis:
         setup = build_installer(directory, build, unpack, args.makensis, args.maintenance)
